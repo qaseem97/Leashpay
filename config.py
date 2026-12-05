@@ -8,7 +8,7 @@ load_dotenv()
 # LLM (shopping agent + intent check). Without a key, LeashPay falls back to
 # deterministic heuristics so the demo never breaks.
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 # Stripe (main payment rail, test mode only: sk_test_...)
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")
