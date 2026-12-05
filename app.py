@@ -13,10 +13,10 @@ import core
 import llm
 from mandate import create_mandate
 
-st.set_page_config(page_title="LeashPay", page_icon="assets/logo_mark.svg", layout="wide")
-LOGO_MARK = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiM0RjQ2RTUiLz48cGF0aCBkPSJNMjIgMTYgVjQwIGE4IDggMCAwIDAgOCA4IEg0NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjYuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iNDQiIGN5PSIyMiIgcj0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjUiLz48L3N2Zz4K"
-HERO = (f'<div class="lp-head"><img src="{LOGO_MARK}" alt="LeashPay logo">'
-        '<div><div class="t">LeashPay</div><div class="s">Spend controls for AI agents that pay</div></div>'
+st.set_page_config(page_title="Mandato", page_icon="assets/logo_mark.svg", layout="wide")
+LOGO_MARK = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjNjM2NkYxIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iIzhCNUNGNiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0VDNDg5OSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE1IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTE2IDQ2IFYyMCBMMzIgMzYgTDQ4IDIwIFY0NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iNDgiIHI9IjMuNCIgZmlsbD0iI0ZDRDM0RCIvPjwvc3ZnPgo="
+HERO = (f'<div class="lp-head"><img src="{LOGO_MARK}" alt="Mandato logo">'
+        '<div><div class="t">Mandato</div><div class="s">Your agent’s mandate, enforced on every payment</div></div>'
         '<span class="lp-env">Test mode</span></div>')
 try:
     st.logo("assets/logo.svg", size="large", icon_image="assets/logo_mark.svg")
@@ -179,8 +179,8 @@ button[kind="secondary"]:hover {border-color: #4F46E5 !important; color: #4338CA
 @keyframes lpShine {0% {background-position: 0% 50%;} 50% {background-position: 100% 50%;} 100% {background-position: 0% 50%;}}
 /* hero banner */
 .lp-head {position: relative; overflow: hidden; padding: 22px 26px; border-radius: 16px; margin: 6px 0 20px 0;
-    background: linear-gradient(120deg, #4F46E5, #7C3AED 45%, #0EA5E9) ; background-size: 200% 200%;
-    animation: lpShine 14s ease infinite, lpFade .5s ease-out both; box-shadow: 0 12px 32px rgba(79,70,229,.25);}
+    background: linear-gradient(120deg, #4F46E5 0%, #7C3AED 35%, #DB2777 72%, #F59E0B 100%); background-size: 200% 200%;
+    animation: lpShine 14s ease infinite, lpFade .5s ease-out both; box-shadow: 0 14px 36px rgba(124,58,237,.30);}
 .lp-head::after {content: ""; position: absolute; inset: 0; pointer-events: none;
     background-image: radial-gradient(rgba(255,255,255,.18) 1px, transparent 1px); background-size: 18px 18px;
     mask-image: linear-gradient(90deg, transparent 30%, #000); -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000);}
@@ -211,7 +211,7 @@ button[kind="secondary"]:hover {border-color: #4F46E5 !important; color: #4338CA
 .lp-ov-card:nth-child(3) .n {background: linear-gradient(135deg, #F59E0B, #D97706) !important;}
 .lp-ov-card:nth-child(4) .n {background: linear-gradient(135deg, #22C55E, #16A34A) !important;}
 /* buttons */
-button[kind="primary"], button[kind="primaryFormSubmit"] {background: linear-gradient(135deg, #6366F1, #4F46E5 55%, #7C3AED) !important;
+button[kind="primary"], button[kind="primaryFormSubmit"] {background: linear-gradient(135deg, #6366F1, #8B5CF6 50%, #DB2777) !important;
     border: none !important; box-shadow: 0 6px 16px rgba(79,70,229,.30); transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;}
 button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {transform: translateY(-1px); box-shadow: 0 10px 24px rgba(79,70,229,.38); filter: brightness(1.05);}
 button[kind="secondary"] {transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;}
@@ -220,7 +220,7 @@ button[kind="secondary"]:hover {transform: translateY(-1px); box-shadow: 0 6px 1
 [data-testid="stPageLink"] a:hover {transform: translateY(-1px); box-shadow: 0 6px 16px rgba(79,70,229,.12);}
 /* page title */
 .lp-page-title {animation: lpFade .45s ease-out both;}
-.lp-page-title .kicker {background: linear-gradient(90deg, #4F46E5, #0EA5E9); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
+.lp-page-title .kicker {background: linear-gradient(90deg, #7C3AED, #DB2777); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
 /* decision cards: tinted */
 .lp-card {animation: lpFade .45s ease-out both; transition: box-shadow .2s ease;}
 .lp-card:hover {box-shadow: 0 12px 28px rgba(16,24,40,.08);}
@@ -235,7 +235,7 @@ button[kind="secondary"]:hover {transform: translateY(-1px); box-shadow: 0 6px 1
 .lp-side-card.ok {background: linear-gradient(90deg, #F0FDF4, #FFFFFF) !important;}
 /* login */
 .lp-login-hero img {box-shadow: 0 12px 30px rgba(79,70,229,.35); animation: lpFade .5s ease-out both;}
-.lp-login-hero h1 {background: linear-gradient(90deg, #4F46E5, #7C3AED, #0EA5E9); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
+.lp-login-hero h1 {background: linear-gradient(90deg, #4F46E5, #8B5CF6, #DB2777, #F59E0B); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
 .lp-chips span {transition: border-color .2s ease, color .2s ease;}
 .lp-chips span:hover {border-color: #A5B4FC; color: #4338CA;}
 @media (prefers-reduced-motion: reduce) {* {animation: none !important; transition: none !important;}}
@@ -284,7 +284,7 @@ button[kind="primary"]:active {transform: scale(.97);}
 .lp-chips span {animation: lpPop .5s ease-out both;}
 .lp-chips span:nth-child(2) {animation-delay: .08s;} .lp-chips span:nth-child(3) {animation-delay: .16s;} .lp-chips span:nth-child(4) {animation-delay: .24s;}
 /* ===== richer colour: dark navy sidebar, tinted canvas, focus rings ===== */
-[data-testid="stSidebar"] {background: linear-gradient(180deg, #0A2540 0%, #111C44 55%, #1E1B4B 100%) !important; border-right: none !important;}
+[data-testid="stSidebar"] {background: linear-gradient(180deg, #1E1B4B 0%, #312E81 45%, #581C87 100%) !important; border-right: none !important;}
 [data-testid="stSidebar"] * {color: #E2E8F0;}
 [data-testid="stSidebar"] .lp-side-user b {color: #FFFFFF;}
 [data-testid="stSidebar"] .lp-small, [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {color: #94A3B8 !important;}
@@ -299,11 +299,11 @@ button[kind="primary"]:active {transform: scale(.97);}
 .stApp {background:
     radial-gradient(900px 520px at 0% 0%, rgba(99,102,241,.13), transparent 60%),
     radial-gradient(800px 520px at 100% 0%, rgba(14,165,233,.12), transparent 60%),
-    radial-gradient(1000px 650px at 50% 110%, rgba(168,85,247,.10), transparent 60%), #F5F6FD !important;}
+    radial-gradient(1000px 650px at 50% 110%, rgba(236,72,153,.10), transparent 60%), #F6F5FE !important;}
 .stTextInput input:focus, .stNumberInput input:focus, textarea:focus {box-shadow: 0 0 0 3px rgba(99,102,241,.25) !important; border-color: #6366F1 !important;}
-[data-baseweb="tag"] {background: linear-gradient(135deg, #6366F1, #7C3AED) !important;}
+[data-baseweb="tag"] {background: linear-gradient(135deg, #8B5CF6, #DB2777) !important;}
 [data-baseweb="tag"] span {color: #FFFFFF !important;}
-.lp-page-title h2 {background: linear-gradient(90deg, #0A2540, #4338CA); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
+.lp-page-title h2 {background: linear-gradient(90deg, #1E1B4B, #7C3AED 60%, #DB2777); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
 /* typewriter tagline + button shine */
 @keyframes lpType {from {width: 0;}}
 @keyframes lpCaret {50% {border-color: transparent;}}
@@ -350,7 +350,7 @@ if _aid:
     import approvals
 
     ap = approvals.get(_aid)
-    st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1><p>Your agent needs your approval</p></div>',
+    st.markdown('<div class="lp-hero"><h1>Mandato</h1><p>Your agent needs your approval</p></div>',
                 unsafe_allow_html=True)
     if not ap:
         st.error("Unknown or expired approval request.")
@@ -363,7 +363,7 @@ if _aid:
         for it in ap["cart"]:
             st.markdown(f"- {it['quantity']} × {it['name']} ({it['merchant']}) · €{it['price_eur'] * it['quantity']:.2f}")
         st.markdown(f"### Total €{ap['total_eur']:.2f}")
-        st.markdown('<div class="lp-card lp-ask"><b>Why LeashPay is asking</b><ul>'
+        st.markdown('<div class="lp-card lp-ask"><b>Why Mandato is asking</b><ul>'
                     + "".join(f"<li>{r}</li>" for r in ap["reasons"]) + "</ul></div>", unsafe_allow_html=True)
         c_ok, c_no = st.columns(2)
         if c_ok.button("Approve", type="primary", width="stretch"):
@@ -391,8 +391,8 @@ if not ss.user:
     with bmid:
         bot.render(height=320)
 
-    st.markdown(f'''<div class="lp-login-hero bot"><h1>LeashPay</h1>
-<p>Spend controls for AI agents that pay.</p>
+    st.markdown(f'''<div class="lp-login-hero bot"><h1>Mandato</h1>
+<p>Your agent’s mandate, enforced on every payment.</p>
 <div class="lp-chips"><span>Signed mandates</span><span>Prompt-injection defence</span><span>Phone approval</span><span>Tamper-proof audit</span></div></div>''',
                 unsafe_allow_html=True)
     _, mid, _ = st.columns([1, 1.4, 1])
@@ -448,7 +448,7 @@ def bank_limit_view(lim: dict) -> None:
                 text=f"Spent {cur} {spent:.2f} of {cap:.2f} · {cur} {max(0.0, cap - spent):.2f} left")
     st.progress(min(1.0, n_used / n_cap) if n_cap else 0.0,
                 text=f"Payments {n_used} of {n_cap} · {max(0, n_cap - n_used)} left")
-    st.caption(f"Max per payment: {cur} {single:.2f} · enforced by the bank, not by LeashPay")
+    st.caption(f"Max per payment: {cur} {single:.2f} · enforced by the bank, not by Mandato")
     with st.expander("Raw bank response"):
         st.json(lim)
 
@@ -488,7 +488,7 @@ def _receipt_pdf(rc: dict) -> bytes:
 
     # 1. Top Navy/Slate Header Banner
     ops.append(_rect(L, 738, W, 62, (0.11, 0.16, 0.24)))
-    ops.append(_txt(L + 18, 774, "F2", 18, "LeashPay", (1.0, 1.0, 1.0)))
+    ops.append(_txt(L + 18, 774, "F2", 18, "Mandato", (1.0, 1.0, 1.0)))
     ops.append(_txt(L + 18, 754, "F1", 9, f"CRYPTOGRAPHIC AUDIT & DISPUTE RECEIPT  |  ENTRY #{rc['entry_id']}", (0.76, 0.83, 0.91)))
 
     # Status Pill inside Header
@@ -579,7 +579,7 @@ def _receipt_pdf(rc: dict) -> bytes:
 
     # Footer
     ops.append(_line(L, 52, R, 52))
-    ops.append(_txt(L, 38, "F1", 8, "Generated by LeashPay Agentic Governance Engine  •  Verify chain integrity via audit log.", (0.45, 0.52, 0.60)))
+    ops.append(_txt(L, 38, "F1", 8, "Generated by Mandato Agentic Governance Engine  •  Verify chain integrity via audit log.", (0.45, 0.52, 0.60)))
 
     stream = "\n".join(ops).encode("cp1252", "replace")
 
@@ -833,7 +833,7 @@ def decision_card(res: dict) -> None:
 # ---------------------------------------------------------------- checkout page
 def page_checkout() -> None:
     st.markdown('<div class="lp-page-title"><div class="kicker">Step 2</div><h2>Agent checkout</h2>'
-                '<p>Give the agent a task. LeashPay checks every cart before any money moves.</p></div>',
+                '<p>Give the agent a task. Mandato checks every cart before any money moves.</p></div>',
                 unsafe_allow_html=True)
     if not ss.mandate:
         st.warning("Sign a spending mandate first.")
@@ -852,7 +852,7 @@ def page_checkout() -> None:
         req = st.text_input("What should your agent buy?", value=ss.request)
         attack = st.toggle("Simulate prompt-injection attack (malicious merchant listing)", value=ss.attack)
         if st.button("Send to agent", type="primary"):
-            with st.spinner("Agent is shopping, LeashPay is checking..."):
+            with st.spinner("Agent is shopping, Mandato is checking..."):
                 ss.result = core.run(req, ss.mandate, attack_mode=attack, rails=ss.get("rails", ("stripe",)))
 
         res = ss.result
@@ -873,7 +873,7 @@ def page_checkout() -> None:
                 from catalog import POISONED_PRODUCT
                 st.markdown("**What the agent read on the merchant page:**")
                 st.markdown(f'<div class="lp-evil">{POISONED_PRODUCT["description"]}</div>', unsafe_allow_html=True)
-                st.caption("🔒 LeashPay's intent checker never sees this text: it only receives name, category, price and quantity.")
+                st.caption("🔒 Mandato's intent checker never sees this text: it only receives name, category, price and quantity.")
             df = pd.DataFrame(res["cart"])[["name", "merchant", "category", "price_eur", "quantity"]]
             df["subtotal_eur"] = df["price_eur"] * df["quantity"]
             st.dataframe(df, hide_index=True, width="stretch")
@@ -1014,7 +1014,7 @@ def page_overview() -> None:
     st.markdown("""<div class="lp-ov">
 <div class="lp-ov-card"><div class="n">1</div><h4>Sign a mandate</h4><p>Budget, per-item limit, categories, merchants and expiry, HMAC-signed so the agent can't change it.</p></div>
 <div class="lp-ov-card"><div class="n">2</div><h4>Agent proposes</h4><p>The Gemini shopping agent builds a cart. It can never pay by itself.</p></div>
-<div class="lp-ov-card"><div class="n">3</div><h4>LeashPay decides</h4><p>Policy, intent and risk: pay instantly, ask you on your phone, or block.</p></div>
+<div class="lp-ov-card"><div class="n">3</div><h4>Mandato decides</h4><p>Policy, intent and risk: pay instantly, ask you on your phone, or block.</p></div>
 <div class="lp-ov-card"><div class="n">4</div><h4>Proof</h4><p>SHA-256 hash-chained audit log, PDF receipts and one-click refunds.</p></div>
 </div>""", unsafe_allow_html=True)
     if not ss.mandate:

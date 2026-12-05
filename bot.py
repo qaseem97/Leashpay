@@ -1,4 +1,4 @@
-"""Leash, the 3D welcome bot on the login page.
+"""Mando, the 3D welcome bot on the login page.
 
 A small robot built from Three.js primitives (bundled in static/three.min.js, so it works offline):
 it floats, blinks, waves, turns its head towards the mouse and types a welcome message in a
@@ -35,7 +35,7 @@ var mi=0, ci=0, del=false;
 function tick(){
   var m=MSGS[mi];
   var plain=m.replace(/<[^>]+>/g,'');
-  function show(n){var v=plain.slice(0,n).replace(/&/g,'&amp;').replace(/</g,'&lt;'); txt.innerHTML=v.replace('Leash','<b>Leash</b>');}
+  function show(n){var v=plain.slice(0,n).replace(/&/g,'&amp;').replace(/</g,'&lt;'); txt.innerHTML=v.replace('Mando','<b>Mando</b>');}
   if(!del){ci++; show(ci); if(ci>=plain.length){del=true; return setTimeout(tick,2600);} }
   else{ci-=2; if(ci<=0){ci=0; del=false; mi=(mi+1)%MSGS.length;} show(ci);}
   setTimeout(tick, del?18:38);
@@ -55,7 +55,7 @@ var rim=new THREE.PointLight(0x7c3aed,1.2,20); rim.position.set(-4,2,-2); scene.
 var fill=new THREE.PointLight(0x0ea5e9,0.8,20); fill.position.set(4,-1,3); scene.add(fill);
 
 var white=new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:0.35,metalness:0.1});
-var indigo=new THREE.MeshStandardMaterial({color:0x4f46e5,roughness:0.4,metalness:0.2});
+var indigo=new THREE.MeshStandardMaterial({color:0x8b5cf6,roughness:0.4,metalness:0.2});
 var visorM=new THREE.MeshStandardMaterial({color:0x0a2540,roughness:0.15,metalness:0.4});
 var glow=new THREE.MeshBasicMaterial({color:0x22d3ee});
 var amber=new THREE.MeshStandardMaterial({color:0xf59e0b,emissive:0xf59e0b,emissiveIntensity:0.9});
@@ -126,7 +126,7 @@ window.addEventListener('resize',function(){W=wrap.clientWidth;H=wrap.clientHeig
 </script></body></html>"""
 
 DEFAULT_MSGS = [
-    "Hi, I'm <b>Leash</b> 👋 I keep your AI agent on a leash.",
+    "Hi, I'm <b>Mando</b> 👋 I keep your AI agent within its mandate.",
     "Sign a mandate, and your agent can only spend what you allow.",
     "Prompt-injection attacks? I block them before any money moves.",
     "Log in to get started. Your wallet will thank you. 💜",
