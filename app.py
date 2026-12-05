@@ -19,7 +19,8 @@ HERO = (f'<div class="lp-head"><img src="{LOGO_MARK}" alt="Mandato logo">'
         '<div><div class="t">Mandato</div><div class="s">Your agent’s mandate, enforced on every payment</div></div>'
         '<span class="lp-env">Test mode</span></div>')
 try:
-    st.logo("assets/logo.svg", size="large", icon_image="assets/logo_mark.svg")
+    if st.session_state.get("user"):
+        st.logo("assets/logo.svg", size="large", icon_image="assets/logo_mark.svg")
 except Exception:  # older Streamlit
     pass
 
@@ -334,6 +335,27 @@ div[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stForm"] {backgro
 [data-testid="stMain"] button[kind="secondary"] p {color: inherit !important;}
 [data-testid="stMain"] [data-testid="stPageLink"] a {background: linear-gradient(135deg, #EEF2FF, #FFFFFF) !important; border-color: #C7D2FE !important;}
 [data-testid="stAlertContainer"] {border-radius: 12px !important;}
+/* ===== split login ===== */
+.st-key-lp_brand {position: relative; overflow: hidden; border-radius: 24px; padding: 26px 30px 30px !important;
+    background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 40%, #DB2777 80%, #F59E0B 120%); background-size: 180% 180%;
+    animation: lpShine 16s ease infinite; box-shadow: 0 24px 60px rgba(124,58,237,.35);}
+.st-key-lp_brand::after {content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(255,255,255,.16) 1px, transparent 1px); background-size: 20px 20px;
+    mask-image: linear-gradient(180deg, #000, transparent 70%); -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%);}
+.lp-brand-top {display: flex; align-items: center; gap: 10px;}
+.lp-brand-top img {width: 38px; height: 38px; border-radius: 10px; background: #fff; padding: 3px; box-shadow: 0 6px 16px rgba(0,0,0,.18);}
+.lp-brand-top span {color: #fff; font-weight: 800; font-size: 1.35rem; letter-spacing: -0.4px;}
+.lp-brand-copy h2 {color: #fff !important; font-size: 1.7rem; line-height: 1.2; margin: 0 0 14px 0; padding: 0; -webkit-text-fill-color: #fff; background: none !important;}
+.lp-feats {list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;}
+.lp-feats li {display: flex; gap: 10px; align-items: flex-start; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+    border-radius: 14px; padding: 10px 12px; backdrop-filter: blur(6px); animation: lpPop .5s ease-out both; transition: transform .2s ease, background .2s ease;}
+.lp-feats li:hover {transform: translateY(-3px); background: rgba(255,255,255,.2);}
+.lp-feats li:nth-child(2) {animation-delay: .08s;} .lp-feats li:nth-child(3) {animation-delay: .16s;} .lp-feats li:nth-child(4) {animation-delay: .24s;}
+.lp-feats li span {font-size: 1.2rem; line-height: 1.2;}
+.lp-feats b {color: #fff; font-size: .9rem; display: block;}
+.lp-feats small {color: rgba(255,255,255,.82); font-size: .78rem; line-height: 1.35; display: block;}
+.lp-welcome h3 {margin: 0 0 4px 0; padding: 0; font-size: 1.7rem; font-weight: 800; color: #1E1B4B;}
+.lp-welcome p {color: #5B6B82; margin: 0 0 14px 0;}
 @media (prefers-reduced-motion: reduce) {* {animation: none !important; transition: none !important;}}
 </style>
 """
@@ -387,16 +409,25 @@ if not ss.user:
 
     import bot
 
-    _, bmid, _ = st.columns([1, 1.4, 1])
-    with bmid:
-        bot.render(height=320)
-
-    st.markdown(f'''<div class="lp-login-hero bot"><h1>Mandato</h1>
-<p>Your agent’s mandate, enforced on every payment.</p>
-<div class="lp-chips"><span>Signed mandates</span><span>Prompt-injection defence</span><span>Phone approval</span><span>Tamper-proof audit</span></div></div>''',
-                unsafe_allow_html=True)
-    _, mid, _ = st.columns([1, 1.4, 1])
-    with mid:
+    st.markdown('<style>[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], '
+                '[data-testid="stSidebarCollapseButton"], [data-testid="stSidebarHeader"] {display: none !important;}'
+                '.block-container {max-width: 1180px; padding-top: 2.2rem;}</style>', unsafe_allow_html=True)
+    brand, form_col = st.columns([1.12, 1], gap="large", vertical_alignment="center")
+    with brand:
+        with st.container(key="lp_brand"):
+            st.markdown(f'<div class="lp-brand-top"><img src="{LOGO_MARK}" alt="Mandato logo"><span>Mandato</span></div>',
+                        unsafe_allow_html=True)
+            bot.render(height=290)
+            st.markdown('''<div class="lp-brand-copy"><h2>Your agent’s mandate,<br>enforced on every payment.</h2>
+<ul class="lp-feats">
+<li><span>🔏</span><div><b>Signed mandates</b><small>Budget, categories and expiry the agent can’t change.</small></div></li>
+<li><span>🛡️</span><div><b>Prompt-injection defence</b><small>Hidden merchant text never reaches the checker.</small></div></li>
+<li><span>📱</span><div><b>Phone approval</b><small>Risky carts wait for your tap. The agent can’t approve.</small></div></li>
+<li><span>⛓️</span><div><b>Tamper-proof audit</b><small>Hash-chained log and PDF receipts for disputes.</small></div></li>
+</ul></div>''', unsafe_allow_html=True)
+    with form_col:
+        st.markdown('<div class="lp-welcome"><h3>Welcome back 👋</h3><p>Log in to manage what your AI agent may spend.</p></div>',
+                    unsafe_allow_html=True)
         t_login, t_signup = st.tabs(["Log in", "Sign up"])
         with t_login:
             with st.form("login"):
@@ -1017,12 +1048,24 @@ def page_overview() -> None:
 <div class="lp-ov-card"><div class="n">3</div><h4>Mandato decides</h4><p>Policy, intent and risk: pay instantly, ask you on your phone, or block.</p></div>
 <div class="lp-ov-card"><div class="n">4</div><h4>Proof</h4><p>SHA-256 hash-chained audit log, PDF receipts and one-click refunds.</p></div>
 </div>""", unsafe_allow_html=True)
+    import bot
+    c_bot, c_tip = st.columns([1, 2.3], vertical_alignment="center")
+    with c_bot:
+        name = (ss.user.get("display_name") or "").split(" ")[0]
+        if not ss.mandate:
+            tips = [f"Hi {name}! Let’s start by signing a <b>mandate</b>.", "Pick a budget, the categories, and how long it lasts.",
+                    "Then I’ll let your agent shop, but only inside it. 🛡️"]
+        else:
+            tips = [f"Your mandate is <b>active</b>, {name}! 🎉", "Try the attack scenario. I dare that agent. 😎",
+                    "Every decision lands in the tamper-proof audit log."]
+        bot.render(height=250, messages=tips)
+    tip_box = c_tip.container()
     if not ss.mandate:
-        st.info("**Start here:** sign a spending mandate, so the agent knows what it may buy.", icon=":material/arrow_forward:")
-        st.page_link(PAGES["mandate"], label="Sign a mandate now", icon=":material/verified_user:")
+        tip_box.info("**Start here:** sign a spending mandate, so the agent knows what it may buy.", icon=":material/arrow_forward:")
+        tip_box.page_link(PAGES["mandate"], label="Sign a mandate now", icon=":material/verified_user:")
     else:
-        st.success(f"**Ready.** Mandate {ss.mandate.mandate_id} is active. Give the agent a task.", icon=":material/check_circle:")
-        st.page_link(PAGES["checkout"], label="Open agent checkout", icon=":material/shopping_cart:")
+        tip_box.success(f"**Ready.** Mandate {ss.mandate.mandate_id} is active. Give the agent a task.", icon=":material/check_circle:")
+        tip_box.page_link(PAGES["checkout"], label="Open agent checkout", icon=":material/shopping_cart:")
 
 
 PAGES = {
