@@ -164,6 +164,7 @@ button[kind="secondary"]:hover {border-color: #4F46E5 !important; color: #4338CA
 [data-testid="stHeaderActionElements"], .lp-ov-card h4 a {display: none !important;}
 /* login */
 .lp-login-hero {text-align: center; margin: 6vh 0 18px 0;}
+.lp-login-hero.bot {margin-top: -6px;}
 .lp-login-hero img {width: 56px; height: 56px; border-radius: 14px;}
 .lp-login-hero h1 {font-size: 2.1rem; font-weight: 700; margin: 12px 0 4px 0; padding: 0; color: #0A2540; letter-spacing: -0.6px;}
 .lp-login-hero p {color: #5B6B82; font-size: 1.02rem; margin: 0;}
@@ -384,7 +385,13 @@ ss.setdefault("user", None)
 if not ss.user:
     import users
 
-    st.markdown(f'''<div class="lp-login-hero"><img src="{LOGO_MARK}" alt="LeashPay logo"><h1>LeashPay</h1>
+    import bot
+
+    _, bmid, _ = st.columns([1, 1.4, 1])
+    with bmid:
+        bot.render(height=320)
+
+    st.markdown(f'''<div class="lp-login-hero bot"><h1>LeashPay</h1>
 <p>Spend controls for AI agents that pay.</p>
 <div class="lp-chips"><span>Signed mandates</span><span>Prompt-injection defence</span><span>Phone approval</span><span>Tamper-proof audit</span></div></div>''',
                 unsafe_allow_html=True)
