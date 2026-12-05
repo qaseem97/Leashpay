@@ -330,6 +330,18 @@ st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
             '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
 
 
+def speak(text: str) -> None:
+    """Read text aloud in the browser. st.iframe on new Streamlit, components.html on older versions."""
+    import voice
+
+    page = voice.speak_html(text)  # text is escaped into a JS string, it cannot inject markup
+    if hasattr(st, "iframe"):
+        st.iframe(page, height=1)
+    else:
+        import streamlit.components.v1 as components
+        components.html(page, height=0)
+
+
 def assistant_panel() -> None:
     import hashlib
 
@@ -339,13 +351,28 @@ def assistant_panel() -> None:
     if not llm.available():
         return
     with st.container(border=True):
-        st.markdown('<span class="lp-badge">🤖 LeashPay assistant</span>'
-                    '<span class="lp-small">Say or type what to do: "make a 50 euro mandate for food", '
-                    '"order pizza for 4", "verify the chain"… It can never approve a payment for you.</span>',
-                    unsafe_allow_html=True)
+        c_talk, c_hint = st.columns([1, 3], vertical_alignment="center")
+        if not ss.get("call_active"):
+            if c_talk.button("🐕 Talk to me", type="primary", key="assistant_hello", width="stretch",
+                             help="Starts a hands-free call: LeashPay speaks, then listens for your answer"):
+                hello = assistant.greeting(ss)
+                assistant.remember(ss, "assistant", hello)
+                ss.assistant_n = ss.get("assistant_n", 0) + 1
+                ss.assistant_reply = {"heard": "", "say": hello, "n": ss.assistant_n}
+                ss.call_active, ss.call_silent = True, 0
+        elif c_talk.button("📞 End call", key="assistant_hangup", width="stretch"):
+            ss.call_active = False
+            ss.assistant_n = ss.get("assistant_n", 0) + 1
+            ss.assistant_reply = {"heard": "", "say": "Call ended.", "n": ss.assistant_n}
+            assistant.remember(ss, "assistant", "Call ended.")
+        c_hint.markdown('<span class="lp-small">Talk to it like a phone call: it speaks, then waits for your '
+                        'answer. "pizza order karo", "make a mandate", "verify the chain"… It can never approve '
+                        'a payment for you.</span>', unsafe_allow_html=True)
+        chat_box = st.container()  # filled after the new message is handled, so it shows the latest turn
+        call_slot = st.container()
         c_mic, c_txt = st.columns([1, 2])
         command = None
-        if hasattr(st, "audio_input"):
+        if hasattr(st, "audio_input") and not ss.get("call_active"):
             clip = c_mic.audio_input("🎙️ Speak", key="assistant_mic")
             if clip is not None:
                 data = clip.getvalue()
@@ -357,18 +384,37 @@ def assistant_panel() -> None:
                     if heard:
                         command = heard
                     else:
-                        ss.assistant_reply = {"heard": "", "say": "I could not hear a command. Try again.",
-                                              "n": ss.get("assistant_n", 0) + 1}
-                        ss.assistant_n = ss.assistant_reply["n"]
+                        assistant.remember(ss, "assistant", "I could not hear that. Please try again.")
+                        ss.assistant_n = ss.get("assistant_n", 0) + 1
+                        ss.assistant_reply = {"heard": "", "say": "I could not hear that. Please try again.",
+                                              "n": ss.assistant_n}
         with c_txt.form("assistant_form", clear_on_submit=True, border=False):
-            typed = st.text_input("⌨️ Or type", placeholder="e.g. sign a mandate of 30 euro for groceries")
-            if st.form_submit_button("Do it") and typed.strip():
+            typed = st.text_input("⌨️ Or type", placeholder="e.g. pizza order karo")
+            if st.form_submit_button("Send") and typed.strip():
                 command = typed.strip()
         if command:
             with st.spinner("Working on it..."):
                 out = assistant.run(command, ss)
             ss.assistant_n = ss.get("assistant_n", 0) + 1
             ss.assistant_reply = {"heard": command, "say": out["say"], "n": ss.assistant_n}
+
+        r = ss.get("assistant_reply")
+        if ss.get("call_active") and r:
+            import call
+
+            with call_slot:
+                event = call.component(turn=r["n"], say=r["say"], listen=True, key="leashpay_call",
+                                       default=None)
+            ss.assistant_spoken = r["n"]  # the call speaks for itself
+            if event and event.get("turn") == r["n"] and ss.get("call_handled") != r["n"]:
+                ss.call_handled = r["n"]  # one answer per turn, however often Streamlit reruns
+                with st.spinner("Thinking..."):
+                    out = call.handle(event, ss)
+                ss.assistant_n = ss.get("assistant_n", 0) + 1
+                ss.assistant_reply = {"heard": out["heard"], "say": out["say"], "n": ss.assistant_n}
+                if out["end"]:
+                    ss.call_active = False
+                st.rerun()
 
         assistant.drop_stale_confirm(ss)
         c = ss.get("assistant_confirm")
@@ -390,16 +436,22 @@ def assistant_panel() -> None:
                 ss.pop("assistant_queued", None)
                 st.rerun()
 
+        chat = assistant.history(ss)
+        if chat:
+            with chat_box:
+                for m in chat[-6:]:
+                    with st.chat_message("user" if m["role"] == "user" else "assistant",
+                                         avatar="🧑" if m["role"] == "user" else "🐕"):
+                        st.markdown(m["text"].replace("[user clicked confirm] ", "✔️ "))
+            if st.button("🧹 New conversation", key="assistant_clear"):
+                for k in ("assistant_chat", "assistant_queued", "assistant_confirm", "assistant_reply"):
+                    ss.pop(k, None)
+                st.rerun()
         r = ss.get("assistant_reply")
         if r:
-            if r["heard"]:
-                st.caption(f"💬 You: “{r['heard']}”")
-            st.markdown(f"**🤖 {r['say']}**")
             if st.toggle("🔊 Talk back", value=True, key="assistant_talk") and ss.get("assistant_spoken") != r["n"]:
-                import streamlit.components.v1 as components
-
                 ss.assistant_spoken = r["n"]
-                components.html(voice.speak_html(r["say"]), height=0)
+                speak(r["say"])
         if ss.get("assistant_receipt"):
             with st.expander(f"🧾 Receipt #{ss.assistant_receipt}", expanded=True):
                 receipt_view(audit.receipt(ss.assistant_receipt), where="assistant")
@@ -414,7 +466,7 @@ with st.sidebar:
                  unsafe_allow_html=True)
     if out.button("Log out"):
         for k in ("user", "mandate", "result", "assistant_confirm", "assistant_reply", "assistant_receipt",
-                  "assistant_queued"):
+                  "assistant_queued", "assistant_chat", "call_active"):
             ss[k] = None
         st.rerun()
     st.divider()
@@ -592,14 +644,12 @@ with tab_pay:
             pipeline(res)
             decision_card(res)
             if st.toggle("🔊 Speak the decision", key="speak_decisions"):
-                import streamlit.components.v1 as components
-
                 import voice
 
                 said = f"{res['entry']['id']}-{res['entry']['event']}"
                 if ss.get("spoken") != said:  # read each decision aloud once
                     ss.spoken = said
-                    components.html(voice.speak_html(voice.decision_speech(res)), height=0)
+                    speak(voice.decision_speech(res))
 
             pending = res["decision"].status == "ASK_USER" and res["entry"]["event"] == "ASKED_USER"
             if pending and res.get("approval_id"):

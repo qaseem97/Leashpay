@@ -1,0 +1,197 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: "Source Sans Pro", system-ui, sans-serif; color: #e5e7eb; background: transparent; }
+  .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px;
+         border: 1px solid #3a3f4b; background: #1f232b; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #6b7280; flex: none; }
+  .speaking .dot { background: #3b82f6; animation: pulse 1s infinite; }
+  .listening .dot { background: #22c55e; animation: pulse .9s infinite; }
+  .hearing .dot { background: #ef4444; animation: pulse .35s infinite; }
+  .thinking .dot { background: #eab308; animation: pulse 1.3s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  #txt { font-weight: 600; min-width: 170px; }
+  .lvl { flex: 1; height: 8px; background: #2d323c; border-radius: 4px; overflow: hidden; }
+  .lvl i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .08s; }
+  button { border: 0; border-radius: 8px; padding: 7px 12px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  #tap { background: #3b82f6; color: #fff; display: none; }
+  #done { background: #22c55e; color: #08130b; display: none; }
+  .listening #done, .hearing #done { display: inline-block; }
+  #end { background: #ef4444; color: #fff; }
+</style>
+</head>
+<body>
+<div id="bar" class="bar">
+  <span class="dot"></span><span id="txt">📞 Connecting…</span>
+  <div class="lvl"><i id="lvl"></i></div>
+  <button id="tap">🎙️ Tap to talk</button>
+  <button id="done">✅ Done</button>
+  <button id="end">📞 End call</button>
+</div>
+<script>
+// LeashPay call mode: speak the assistant's line, then listen hands-free until the user stops talking,
+// and send the recording (16 kHz mono WAV, base64) back to Python. One loop per "turn".
+const post = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
+const setValue = (v) => post("streamlit:setComponentValue", { value: v, dataType: "json" });
+
+let cfg = { silence_ms: 1200, max_wait_ms: 9000, max_talk_ms: 15000 };
+let turn = null, mode = "idle", stream = null, ctx = null, proc = null;
+let chunks = [], preroll = [], waited = 0, talked = 0, quiet = 0, noise = 0.01, calib = 0;
+
+const bar = document.getElementById("bar"), txt = document.getElementById("txt"), lvl = document.getElementById("lvl");
+const tap = document.getElementById("tap");
+function show(m, label) { mode = m; bar.className = "bar " + m; txt.textContent = label; if (m !== "listening" && m !== "hearing") lvl.style.width = "0"; }
+
+function synth() { try { return window.parent.speechSynthesis || window.speechSynthesis; } catch (e) { return window.speechSynthesis; } }
+
+function speak(text) {
+  // Resolves when speech has finished. onend is not reliable when the utterance is spoken by the parent
+  // page's speechSynthesis, so we also poll `speaking`, with a hard cap.
+  return new Promise((done) => {
+    const s = synth();
+    if (!s || !text) return done();
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = 1.03;
+    let finished = false, started = Date.now();
+    const end = () => { if (!finished) { finished = true; clearInterval(poll); done(); } };
+    u.onend = end; u.onerror = end;
+    const poll = setInterval(() => {
+      const t = Date.now() - started;
+      if (t > 700 && !s.speaking && !s.pending) end();       // stopped talking
+      if (t > 1500 + text.length * 90) end();                // hard cap
+    }, 200);
+    s.speak(u);
+  });
+}
+
+function audioContextClass() {
+  // The user clicked "Talk to me" on the parent page, so an AudioContext made there is allowed to run.
+  // One made inside this iframe would start "suspended" (no click happened in here).
+  try { const P = window.parent; return P.AudioContext || P.webkitAudioContext; } catch (e) { return null; }
+}
+
+async function ensureMic() {
+  if (stream && ctx) return true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true,
+                                                                  autoGainControl: true } });
+  } catch (e) {
+    show("idle", "🚫 Microphone blocked");
+    setValue({ turn, kind: "error", detail: String(e && e.name || e) });
+    return false;
+  }
+  const make = (C) => { const c = new C(); const src = c.createMediaStreamSource(stream);
+                        const p = c.createScriptProcessor(4096, 1, 1);
+                        src.connect(p); p.connect(c.destination);   // output stays silent: we never fill it
+                        p.onaudioprocess = onAudio; return [c, p]; };
+  const Parent = audioContextClass();
+  try { [ctx, proc] = make(Parent || window.AudioContext || window.webkitAudioContext); }
+  catch (e) { [ctx, proc] = make(window.AudioContext || window.webkitAudioContext); }
+  return true;
+}
+
+async function listen() {
+  if (!(await ensureMic())) return;
+  chunks = []; preroll = []; waited = 0; talked = 0; quiet = 0; calib = 0;
+  if (ctx.state !== "running") { try { await ctx.resume(); } catch (e) {} }
+  if (ctx.state !== "running") {
+    tap.style.display = "inline-block";
+    show("idle", "👆 Tap to talk");
+    return;
+  }
+  tap.style.display = "none";
+  show("listening", "🎙️ Listening… speak now");
+}
+
+function onAudio(e) {
+  if (mode !== "listening" && mode !== "hearing") return;
+  const data = new Float32Array(e.inputBuffer.getChannelData(0));
+  const ms = data.length / ctx.sampleRate * 1000;
+  let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+  const rms = Math.sqrt(sum / data.length);
+  lvl.style.width = Math.min(100, Math.sqrt(rms) * 220) + "%";   // sqrt: quiet voices still move the bar
+  if (mode === "listening") {
+    if (calib < 3) { noise = calib ? Math.min(noise, rms) : rms; calib++; return; }   // ~250 ms of room noise
+    noise = Math.min(noise, 0.02);                    // a loud start (echo, cough) must not deafen us
+    const thr = Math.max(0.006, noise * 2.2);
+    preroll.push(data); if (preroll.length > 4) preroll.shift();
+    waited += ms;
+    if (rms > thr) { chunks = preroll.slice(); preroll = []; show("hearing", "🔴 Hearing you…"); }
+    else if (waited > cfg.max_wait_ms) { show("thinking", "…"); setValue({ turn, kind: "timeout" }); }
+    else noise = noise * 0.97 + rms * 0.03;
+    return;
+  }
+  chunks.push(data); talked += ms;
+  const thr = Math.max(0.005, noise * 1.8);
+  quiet = rms < thr ? quiet + ms : 0;
+  if ((quiet >= cfg.silence_ms && talked > 400) || talked >= cfg.max_talk_ms) finish();
+}
+
+function finish() {
+  show("thinking", "⏳ Thinking…");
+  const wav = encodeWav(chunks, ctx.sampleRate, 16000);
+  chunks = [];
+  setValue({ turn, kind: "audio", audio: toBase64(wav), mime: "audio/wav" });
+}
+
+function encodeWav(parts, rate, outRate) {
+  let n = 0; for (const p of parts) n += p.length;
+  const all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+  const step = rate / outRate, len = Math.floor(all.length / step), pcm = new Int16Array(len);
+  for (let i = 0; i < len; i++) {
+    const a = Math.floor(i * step), b = Math.min(all.length, Math.floor((i + 1) * step));
+    let s = 0; for (let j = a; j < b; j++) s += all[j];
+    const v = Math.max(-1, Math.min(1, s / Math.max(1, b - a)));
+    pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  const buf = new ArrayBuffer(44 + pcm.length * 2), dv = new DataView(buf);
+  const str = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, outRate, true); dv.setUint32(28, outRate * 2, true); dv.setUint16(32, 2, true);
+  dv.setUint16(34, 16, true); str(36, "data"); dv.setUint32(40, pcm.length * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  return new Uint8Array(buf);
+}
+
+function toBase64(bytes) {
+  let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function onRender(args) {
+  cfg = Object.assign(cfg, args.cfg || {});
+  if (args.turn === turn) return;          // same turn re-rendered: keep doing what we do
+  turn = args.turn;
+  chunks = [];
+  show("speaking", "🔊 Speaking…");
+  await speak(args.say);
+  if (args.turn !== turn) return;          // a newer turn arrived while speaking
+  if (args.listen) { await new Promise((r) => setTimeout(r, 250)); if (args.turn === turn) listen(); }
+  else show("idle", "Call paused");
+}
+
+tap.onclick = () => listen();
+// "Done" ends the user's turn now (noisy room: silence may never be detected).
+document.getElementById("done").onclick = () => {
+  if (mode === "hearing" && chunks.length) finish();
+  else if (mode === "listening" && preroll.length) { chunks = preroll.slice(); finish(); }
+};
+// Test hook: what the call is doing right now.
+window.__leashpayState = () => ({ mode, turn, ctx: ctx ? ctx.state : null, parentCtx: !!audioContextClass(),
+                                  noise, waited, talked });
+document.getElementById("end").onclick = () => { synth() && synth().cancel(); show("idle", "Call ended"); setValue({ turn, kind: "end" }); };
+// Test hook: lets an automated check feed a recorded WAV as if it had been spoken.
+window.__leashpaySendAudio = (b64) => { show("thinking", "⏳ Thinking…"); setValue({ turn, kind: "audio", audio: b64, mime: "audio/wav" }); };
+
+window.addEventListener("message", (ev) => {
+  if (ev.data && ev.data.type === "streamlit:render") onRender(ev.data.args || {});
+});
+post("streamlit:componentReady", { apiVersion: 1 });
+post("streamlit:setFrameHeight", { height: 62 });
+</script>
+</body>
+</html>

@@ -23,6 +23,7 @@ RAILS = {"stripe": "Stripe", "obp": "Open Bank Project", "open bank project": "O
          "stripe and obp": "Stripe + OBP"}
 RAIL_TUPLES = {"Stripe": ("stripe",), "Open Bank Project": ("obp",), "Stripe + OBP": ("stripe", "obp")}
 MAX_ACTIONS = 3
+HISTORY_TURNS = 12  # messages of the conversation the assistant remembers
 
 # Tools that change something only after a human clicks the confirm button.
 NEEDS_CLICK = {"prepare_mandate", "prepare_approve", "prepare_refund", "prepare_reset"}
@@ -46,10 +47,28 @@ Tools (use only these, at most {MAX_ACTIONS} per command):
 - prepare_refund(entry_id: int | "last")   Prepare a Stripe refund. The user must click to refund.
 - prepare_reset()   Prepare wiping the demo data. The user must click to confirm.
 
+This is a conversation. CONVERSATION shows the earlier messages; combine them with the new message.
+
+Ask before acting when details are missing. Ask one short question at a time, at most two things per question:
+- prepare_mandate needs the budget and what it is for (categories). Ask for them if the user did not say.
+  Per-item limit and duration are optional: use defaults, do not ask.
+- send_to_agent needs what to buy and, for food for a group, how many people. Ask "drinks too?" once for a
+  group meal if the user did not mention drinks.
+- If STATE has no signed mandate, the agent cannot pay yet: ask once for the budget, explaining it becomes
+  the spending mandate. When the user confirms the order, call prepare_mandate (that budget, categories that
+  fit the order, e.g. food) AND send_to_agent in the same answer; the order waits until the user signs.
+  Never ask the same question twice: if the user skipped it, use a sensible default (budget 50 euro).
+- Before send_to_agent, repeat the order in one sentence and ask "Shall I send it?". Only call send_to_agent
+  when the user's latest message confirms (yes, haan, ji, ok, send it, bhej do). Write the request in English
+  with every detail gathered, e.g. "Order 4 margherita pizzas and drinks for 4 people under 50 euro".
+- If the user gives everything in one message, still confirm once, then act on the yes.
+- Other tools (verify, rail, receipt, reject, tampering, reset) need no extra questions.
+- If the user changes their mind or says cancel, drop the pending order.
+
 Rules:
 - You can never approve a payment, sign a mandate, refund or reset by yourself: use the prepare_ tools.
 - If the user only asks a question, answer it in "say" with no actions, using the STATE below.
-- "say" is one or two short English sentences for text-to-speech, describing what you are doing.
+- "say" is one or two short English sentences for text-to-speech: a question, or what you are doing.
 Respond with JSON: {{"say": str, "actions": [{{"tool": str, "args": {{}}}}]}}"""
 
 
@@ -119,9 +138,42 @@ def state_summary(ss: MutableMapping) -> str:
     return json.dumps(out)
 
 
+def history(ss: MutableMapping) -> list[dict]:
+    """The conversation so far: [{"role": "user" | "assistant", "text": str}], oldest first."""
+    chat = ss.get("assistant_chat")
+    if not isinstance(chat, list):
+        chat = []
+        ss["assistant_chat"] = chat
+    return chat
+
+
+def remember(ss: MutableMapping, role: str, text: str) -> None:
+    chat = history(ss)
+    chat.append({"role": role, "text": text})
+    del chat[:-HISTORY_TURNS]
+
+
+def greeting(ss: MutableMapping) -> str:
+    """What the assistant says when the user clicks it: instant (no Gemini call) and fits the screen."""
+    name = ((ss.get("user") or {}).get("display_name") or "").split(" ")[0]
+    hi = f"Hi {name}!" if name else "Hi!"
+    m = ss.get("mandate")
+    if _pending(ss):
+        return (f"{hi} A cart of {ss['result']['total']:.2f} euro is waiting for your approval. "
+                "Should I reject it, or do you want to approve it?")
+    if ss.get("assistant_confirm"):
+        return f"{hi} Something is ready for you: please check it and click to confirm, or tell me to cancel."
+    if not m:
+        return (f"{hi} I'm your LeashPay assistant. What should I buy for you? "
+                "Tell me your budget too, and I'll set up the spending mandate.")
+    return (f"{hi} Your mandate allows {m.max_total_eur:.0f} euro for "
+            f"{', '.join(m.allowed_categories).replace('_', ' ')}. What should I buy?")
+
+
 def plan(command: str, ss: MutableMapping, call: Callable = llm.json_call) -> dict:
     """{"say": str, "actions": [checked tool calls]} or a fallback when Gemini is unreachable."""
-    raw = call(f"STATE: {state_summary(ss)}\n\nUSER COMMAND: {command}", SYSTEM)
+    convo = "\n".join(f"{m['role'].upper()}: {m['text']}" for m in history(ss)) or "(none)"
+    raw = call(f"STATE: {state_summary(ss)}\n\nCONVERSATION:\n{convo}\n\nUSER: {command}", SYSTEM)
     if not isinstance(raw, dict):
         return {"say": "The assistant is not reachable right now. The buttons still work.", "actions": [],
                 "error": True}
@@ -237,12 +289,21 @@ def run(command: str, ss: MutableMapping, call: Callable = llm.json_call) -> dic
     """Plan and execute one command. Returns {"say", "done": [sentences], "actions"}."""
     p = plan(command, ss, call)
     done = execute(p["actions"], ss) if p["actions"] else []
-    return {"say": " ".join(done) if done else (p["say"] or "Sorry, I did not understand that."),
-            "done": done, "actions": p["actions"]}
+    say = " ".join(done) if done else (p["say"] or "Sorry, I did not understand that.")
+    remember(ss, "user", command)
+    remember(ss, "assistant", say)
+    return {"say": say, "done": done, "actions": p["actions"]}
 
 
 def confirm(ss: MutableMapping) -> str:
-    """The human clicked the confirm button: finish the prepared action."""
+    """The human clicked the confirm button: finish the prepared action (and tell the conversation)."""
+    msg = _confirm(ss)
+    if msg:
+        remember(ss, "assistant", f"[user clicked confirm] {msg}")
+    return msg
+
+
+def _confirm(ss: MutableMapping) -> str:
     import voice
 
     c = ss.pop("assistant_confirm", None)

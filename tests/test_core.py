@@ -465,6 +465,102 @@ def test_assistant_rail_receipt_and_offline(offline_app):
     assert out["say"] == "A guard for agent payments." and out["done"] == []
 
 
+def test_assistant_remembers_the_conversation(offline_app):
+    """It asks for missing details, sees the earlier turns, and only sends after the user's yes."""
+    import assistant
+    ss = offline_app
+    ss["mandate"] = create_mandate(config.MANDATE_SECRET, 50, 20, ["food"])
+    prompts = []
+    replies = iter([
+        {"say": "How many people?", "actions": []},
+        {"say": "4 margherita pizzas for 4 people. Shall I send it?", "actions": []},
+        {"say": "Sending.", "actions": [{"tool": "send_to_agent",
+                                         "args": {"request": "Order a margherita pizza under 20 euro"}}]},
+    ])
+
+    def gemini(prompt, system):
+        prompts.append(prompt)
+        return next(replies)
+
+    assert assistant.run("pizza order karo", ss, gemini)["say"] == "How many people?"
+    assert ss["result"] is None
+    assistant.run("4 log", ss, gemini)
+    assert ss["result"] is None
+    assistant.run("haan bhej do", ss, gemini)
+    assert ss["result"]["decision"].status == APPROVE
+    assert "USER: pizza order karo" in prompts[2] and "ASSISTANT: How many people?" in prompts[2]
+    assert "USER: 4 log" in prompts[2] and prompts[2].endswith("USER: haan bhej do")
+    roles = [m["role"] for m in ss["assistant_chat"]]
+    assert roles == ["user", "assistant"] * 3
+
+
+def test_assistant_history_is_capped_and_confirm_is_remembered(offline_app):
+    import assistant
+    ss = offline_app
+    for i in range(20):
+        assistant.run(f"question {i}", ss, _says(say=f"answer {i}"))
+    assert len(ss["assistant_chat"]) == assistant.HISTORY_TURNS
+    assert ss["assistant_chat"][-1]["text"] == "answer 19"
+    assistant.run("mandate", ss, _says({"tool": "prepare_mandate", "args": {"budget_eur": 30}}))
+    assistant.confirm(ss)
+    assert ss["assistant_chat"][-1]["text"].startswith("[user clicked confirm] Mandate")
+
+
+def test_assistant_greeting_fits_the_screen(offline_app):
+    import assistant
+    ss = offline_app
+    assert assistant.greeting(ss).startswith("Hi Qaseem! I'm your LeashPay assistant")
+    ss["mandate"] = create_mandate(config.MANDATE_SECRET, 50, 20, ["food", "gift_cards"])
+    assert "allows 50 euro for food, gift cards" in assistant.greeting(ss)
+    assistant.run("pizza for 4", ss, _says({"tool": "send_to_agent", "args": {"request": "Order pizza and drinks for 4 people"}}))
+    assert "waiting for your approval" in assistant.greeting(ss)
+    assert assistant.greeting({"user": None}).startswith("Hi! ")
+
+
+def test_call_turn_hears_and_answers(offline_app):
+    import base64
+    import call
+    ss = offline_app
+    heard = []
+
+    def fake_transcribe(audio, mime):
+        heard.append((audio, mime))
+        return "pizza order karo"
+
+    ev = {"turn": 1, "kind": "audio", "audio": base64.b64encode(b"RIFFwav").decode(), "mime": "audio/wav"}
+    out = call.handle(ev, ss, fake_transcribe, _says(say="How many people?"))
+    assert out == {"heard": "pizza order karo", "say": "How many people?", "end": False}
+    assert heard == [(b"RIFFwav", "audio/wav")]
+    assert ss["assistant_chat"][-2:] == [{"role": "user", "text": "pizza order karo"},
+                                         {"role": "assistant", "text": "How many people?"}]
+
+
+def test_call_silence_misheard_goodbye_and_errors(offline_app):
+    import base64
+    import call
+    ss = offline_app
+    never = lambda p, s: pytest.fail("must not ask Gemini")
+    audio = {"turn": 1, "kind": "audio", "audio": base64.b64encode(b"x").decode()}
+    assert not call.handle({"kind": "timeout"}, ss, call=never)["end"]
+    assert call.handle({"kind": "timeout"}, ss, call=never)["end"]          # second silence hangs up
+    assert "didn't catch" in call.handle(audio, ss, lambda a, m: "", never)["say"]
+    assert "busy" in call.handle(audio, ss, lambda a, m: None, never)["say"]
+    assert call.handle(audio, ss, lambda a, m: "OK, khuda hafiz", never)["end"]
+    assert call.handle(audio, ss, lambda a, m: "bye bye", never)["end"]
+    assert call.handle({"kind": "end"}, ss, call=never)["end"]
+    assert "microphone" in call.handle({"kind": "error", "detail": "NotAllowedError"}, ss, call=never)["say"]
+    assert "didn't catch" in call.handle({"kind": "audio", "audio": "%%%not-base64"}, ss, never, never)["say"]
+
+
+def test_call_does_not_hang_up_on_sentences_with_bye_inside(offline_app):
+    import base64
+    import call
+    ss = offline_app
+    audio = {"turn": 1, "kind": "audio", "audio": base64.b64encode(b"x").decode()}
+    out = call.handle(audio, ss, lambda a, m: "buy pizza and say bye to the agent", _says(say="ok"))
+    assert out["end"] is False
+
+
 def test_rails_without_keys(monkeypatch):
     import payments
     monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")
