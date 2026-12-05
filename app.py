@@ -223,7 +223,10 @@ with tab_pay:
 
                 url = approvals.approval_url(res["approval_id"])
                 q1, q2 = st.columns([1, 2])
-                q1.image(approvals.qr_png(url), width=190)
+                try:
+                    q1.image(approvals.qr_png(url), width=190)
+                except ImportError:
+                    q1.warning("Install qrcode: pip install 'qrcode[pil]'")
                 q2.markdown('<span class="lp-badge human">📱 Approve on your phone</span>', unsafe_allow_html=True)
                 q2.markdown(f"Scan the QR code (same Wi-Fi) or open:  \n`{url}`")
                 q2.caption("Waiting for your decision… the payment runs on this machine only after you approve.")
