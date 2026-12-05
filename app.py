@@ -17,6 +17,25 @@ st.set_page_config(page_title="LeashPay", page_icon="🐕", layout="wide")
 
 CSS = """
 <style>
+/* Hash-chain visual */
+.lp-chain {display:flex; align-items:center; gap:8px; overflow-x:auto; padding:12px 4px; margin:8px 0 14px 0;}
+.lp-chain-more {font-size:.82rem; color:#64748b; white-space:nowrap; padding:0 6px; font-weight:600;}
+.lp-block-box {min-width:138px; border-radius:10px; padding:10px 12px; text-align:center; border:2px solid;
+               font-size:.85rem; line-height:1.35; flex-shrink:0;}
+.lp-block-box .b-top {font-weight:700; font-size:.86rem;}
+.lp-block-box .b-amt {font-weight:600; margin:2px 0;}
+.lp-block-box .b-hash {font-family:ui-monospace, monospace; font-size:.78rem; opacity:.9;}
+.lp-block-ok {background:rgba(34,197,94,.14); border-color:#16a34a; color:#15803d;}
+.lp-block-bad {background:rgba(239,68,68,.18); border-color:#dc2626; color:#b91c1c;}
+.lp-block-broken {background:rgba(245,158,11,.15); border-color:#d97706; color:#b45309;}
+@media (prefers-color-scheme: dark) {
+    .lp-block-ok {color:#bbf7d0;}
+    .lp-block-bad {color:#fecaca;}
+    .lp-block-broken {color:#fde68a;}
+}
+.lp-link-ok {color:#16a34a; font-weight:700; font-family:ui-monospace, monospace; white-space:nowrap;}
+.lp-link-bad {color:#dc2626; font-weight:700; font-family:ui-monospace, monospace; white-space:nowrap;}
+
 .block-container {padding-top: 1.6rem; max-width: 1200px;}
 .lp-hero h1 {font-size: 2.3rem; margin-bottom: 0; letter-spacing: -0.5px;}
 .lp-hero p {color: #9aa4b2; margin-top: .2rem; font-size: 1.05rem;}
@@ -553,7 +572,50 @@ with tab_pay:
             with st.expander("🧾 Dispute receipt for this decision"):
                 receipt_view(audit.receipt(res["entry"]["id"]), where="checkout")
                 st.caption("Refunds can be raised from this receipt in the Audit log tab.")
+def render_hash_chain(rows: list[dict]) -> None:
+    """Render the audit log as linked blocks; highlights tampered and downstream broken blocks."""
+    if not rows:
+        st.caption("No decisions yet, the chain starts with the first one.")
+        return
 
+    ordered = list(reversed(rows))  # oldest to newest
+    hidden = max(0, len(ordered) - 8)
+    visible = ordered[-8:]
+
+    _, first_bad_id = audit.verify_chain()
+
+    parts = ['<div class="lp-chain">']
+    if hidden:
+        parts.append(f'<span class="lp-chain-more">... {hidden} earlier entries</span>')
+
+    for idx, r in enumerate(visible):
+        eid = r["id"]
+        is_tampered = first_bad_id is not None and eid == first_bad_id
+        is_broken = first_bad_id is not None and eid > first_bad_id
+
+        if idx > 0:
+            if is_tampered or is_broken:
+                parts.append('<span class="lp-link-bad">-x-</span>')
+            else:
+                parts.append('<span class="lp-link-ok">---&gt;</span>')
+
+        if is_tampered:
+            cls, title, sub = "lp-block-bad", f"#{eid} TAMPERED", "hash mismatch"
+        elif is_broken:
+            cls, title, sub = "lp-block-broken", f"#{eid} {r['event']}", "chain broken"
+        else:
+            cls, title, sub = "lp-block-ok", f"#{eid} {r['event']}", f"{r['hash'][:6]}..."
+
+        parts.append(
+            f'<div class="lp-block-box {cls}">'
+            f'<div class="b-top">{title}</div>'
+            f'<div class="b-amt">EUR {r["total_eur"]:.2f}</div>'
+            f'<div class="b-hash">{sub}</div>'
+            f'</div>'
+        )
+
+    parts.append("</div>")
+    st.markdown("".join(parts), unsafe_allow_html=True)               
 # ---------------------------------------------------------------- audit tab
 with tab_audit:
     rows = audit.list_entries()
@@ -571,6 +633,8 @@ with tab_audit:
         audit.reset()
         ss.result = None
         st.rerun()
+
+    render_hash_chain(rows)
 
     if rows:
         view = pd.DataFrame(rows)
