@@ -487,6 +487,30 @@ with tab_pay:
             ss.request, ss.attack = "Order a margherita pizza under 20 euro", True
         ss.setdefault("attack", False)
 
+        if hasattr(st, "audio_input"):
+            import hashlib
+
+            import voice
+
+            clip = st.audio_input("🎙️ Or say it (any language)", disabled=not voice.available(),
+                                  help=None if voice.available() else "Needs GEMINI_API_KEY")
+            if clip is not None:
+                data = clip.getvalue()
+                digest = hashlib.sha256(data).hexdigest()
+                if ss.get("voice_digest") != digest:  # transcribe each recording once
+                    ss.voice_digest = digest
+                    with st.spinner("Listening..."):
+                        text = voice.transcribe(data, clip.type or "audio/wav")
+                    if text:
+                        ss.request, ss.attack = text, False
+                        ss.voice_note = f"🎙️ Heard: “{text}”"
+                    elif text == "":
+                        ss.voice_note = "🎙️ No speech heard, try again."
+                    else:
+                        ss.voice_note = f"🎙️ Could not transcribe: {voice.last_error[:120]}"
+            if ss.get("voice_note"):
+                st.caption(ss.voice_note)
+
         req = st.text_input("What should your agent buy?", value=ss.request)
         attack = st.toggle("Simulate prompt-injection attack (malicious merchant listing)", value=ss.attack)
         if st.button("🤖 Send to agent", type="primary"):
@@ -509,6 +533,15 @@ with tab_pay:
             st.dataframe(df, hide_index=True, width="stretch")
             pipeline(res)
             decision_card(res)
+            if st.toggle("🔊 Speak the decision", key="speak_decisions"):
+                import streamlit.components.v1 as components
+
+                import voice
+
+                said = f"{res['entry']['id']}-{res['entry']['event']}"
+                if ss.get("spoken") != said:  # read each decision aloud once
+                    ss.spoken = said
+                    components.html(voice.speak_html(voice.decision_speech(res)), height=0)
 
             pending = res["decision"].status == "ASK_USER" and res["entry"]["event"] == "ASKED_USER"
             if pending and res.get("approval_id"):

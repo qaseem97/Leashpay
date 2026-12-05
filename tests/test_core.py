@@ -327,6 +327,64 @@ def test_refund_is_logged_as_the_logged_in_user(tmp_path, monkeypatch):
     assert audit.list_entries()[0]["actor"] == "human:user-qaseem"
 
 
+class _FakeAudioClient:
+    def __init__(self, outcomes):
+        self.outcomes, self.seen = list(outcomes), []
+        self.models = self
+
+    def generate_content(self, model, contents, config):
+        self.seen.append((model, contents))
+        o = self.outcomes.pop(0)
+        if isinstance(o, Exception):
+            raise o
+        return type("R", (), {"text": o})()
+
+
+def _fake_voice(monkeypatch, outcomes):
+    import llm
+    import voice
+    client = _FakeAudioClient(outcomes)
+    monkeypatch.setattr(llm, "_get_client", lambda: client)
+    monkeypatch.setattr(config, "GEMINI_MODEL", "main")
+    monkeypatch.setattr(config, "GEMINI_FALLBACK_MODELS", ["backup"])
+    monkeypatch.setattr(llm, "RETRY_DELAYS", (0, 0))
+    return voice, client
+
+
+def test_voice_transcribes_audio(monkeypatch):
+    voice, client = _fake_voice(monkeypatch, ['{"text": " Order a margherita pizza under 20 euro "}'])
+    assert voice.transcribe(b"RIFF....", "audio/wav") == "Order a margherita pizza under 20 euro"
+    part = client.seen[0][1][0]
+    assert part.inline_data.mime_type == "audio/wav" and part.inline_data.data == b"RIFF...."
+
+
+def test_voice_retries_busy_then_uses_backup(monkeypatch):
+    busy = RuntimeError("503 UNAVAILABLE")
+    voice, client = _fake_voice(monkeypatch, [busy, busy, busy, '{"text": "pizza"}'])
+    assert voice.transcribe(b"x") == "pizza"
+    assert [m for m, _ in client.seen] == ["main"] * 3 + ["backup"]
+
+
+def test_voice_failure_and_silence(monkeypatch):
+    voice, _ = _fake_voice(monkeypatch, [ValueError("400 bad audio"), ValueError("400 bad audio")])
+    assert voice.transcribe(b"x") is None and "bad audio" in voice.last_error
+    voice, _ = _fake_voice(monkeypatch, ['{"text": ""}'])
+    assert voice.transcribe(b"x") == ""
+    assert voice.transcribe(b"") is None
+
+
+def test_decision_speech(mandate):
+    import voice
+    from policy import Decision
+    blocked = {"decision": Decision(status=BLOCK, reasons=["Gift cards are not allowed"]), "total": 250.0,
+               "entry": {"event": "BLOCKED", "decision": "BLOCK"}}
+    assert voice.decision_speech(blocked) == "Blocked. Gift cards are not allowed. No money moved."
+    paid = {"decision": Decision(status=APPROVE, risk_score=10), "total": 8.5,
+            "entry": {"event": "PAID", "decision": "APPROVE"}}
+    assert voice.decision_speech(paid) == "Approved. 8.50 euro paid. Risk score 10."
+    assert "</script>" not in voice.speak_html("a</script><script>alert(1)").split("const t = ")[1].split(";")[0]
+
+
 def test_rails_without_keys(monkeypatch):
     import payments
     monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")
