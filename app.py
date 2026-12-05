@@ -282,6 +282,57 @@ button[kind="primary"]:active {transform: scale(.97);}
 .lp-login-hero img {animation: lpFade .5s ease-out both, lpFloat 4s ease-in-out .6s infinite;}
 .lp-chips span {animation: lpPop .5s ease-out both;}
 .lp-chips span:nth-child(2) {animation-delay: .08s;} .lp-chips span:nth-child(3) {animation-delay: .16s;} .lp-chips span:nth-child(4) {animation-delay: .24s;}
+/* ===== richer colour: dark navy sidebar, tinted canvas, focus rings ===== */
+[data-testid="stSidebar"] {background: linear-gradient(180deg, #0A2540 0%, #111C44 55%, #1E1B4B 100%) !important; border-right: none !important;}
+[data-testid="stSidebar"] * {color: #E2E8F0;}
+[data-testid="stSidebar"] .lp-side-user b {color: #FFFFFF;}
+[data-testid="stSidebar"] .lp-small, [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {color: #94A3B8 !important;}
+[data-testid="stSidebar"] .lp-side-card {background: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.12) !important;}
+[data-testid="stSidebar"] .lp-side-card:hover {border-color: rgba(165,180,252,.6) !important; box-shadow: 0 6px 18px rgba(0,0,0,.25);}
+[data-testid="stSidebar"] .lp-side-card.ok {background: linear-gradient(90deg, rgba(34,197,94,.18), rgba(255,255,255,.04)) !important; border-left: 3px solid #22C55E !important;}
+[data-testid="stSidebar"] .lp-side-card .t {color: #A5B4FC !important;}
+[data-testid="stSidebar"] .lp-side-card .v {color: #FFFFFF !important;}
+[data-testid="stSidebar"] .lp-side-card .s {color: #94A3B8 !important;}
+[data-testid="stSidebar"] button[kind="secondary"] {background: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.22) !important; color: #FFFFFF !important;}
+[data-testid="stSidebar"] button[kind="secondary"]:hover {border-color: #A5B4FC !important; color: #FFFFFF !important;}
+.stApp {background:
+    radial-gradient(900px 520px at 0% 0%, rgba(99,102,241,.13), transparent 60%),
+    radial-gradient(800px 520px at 100% 0%, rgba(14,165,233,.12), transparent 60%),
+    radial-gradient(1000px 650px at 50% 110%, rgba(168,85,247,.10), transparent 60%), #F5F6FD !important;}
+.stTextInput input:focus, .stNumberInput input:focus, textarea:focus {box-shadow: 0 0 0 3px rgba(99,102,241,.25) !important; border-color: #6366F1 !important;}
+[data-baseweb="tag"] {background: linear-gradient(135deg, #6366F1, #7C3AED) !important;}
+[data-baseweb="tag"] span {color: #FFFFFF !important;}
+.lp-page-title h2 {background: linear-gradient(90deg, #0A2540, #4338CA); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
+/* typewriter tagline + button shine */
+@keyframes lpType {from {width: 0;}}
+@keyframes lpCaret {50% {border-color: transparent;}}
+.lp-head .s {display: inline-block; overflow: hidden; white-space: nowrap; border-right: 2px solid rgba(255,255,255,.8);
+    width: 37ch; animation: lpType 1.6s steps(37) .3s both, lpCaret .8s step-end 6;}
+button[kind="primary"], button[kind="primaryFormSubmit"] {position: relative; overflow: hidden;}
+button[kind="primary"]::after, button[kind="primaryFormSubmit"]::after {content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); transition: left .6s ease;}
+button[kind="primary"]:hover::after, button[kind="primaryFormSubmit"]:hover::after {left: 120%;}
+/* ===== tints where everything was plain white ===== */
+.lp-head .s {width: auto !important; max-width: 46ch; border-right: none !important; animation: lpTypeMax 1.6s steps(37) .3s both !important;}
+@keyframes lpTypeMax {from {max-width: 0;}}
+[data-testid="stColumn"]:nth-child(1) [data-testid="stMetric"] {background: linear-gradient(135deg, #FFF1F2 0%, #FFFFFF 70%) !important; border-color: #FECDD3 !important;}
+[data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"] {background: linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 70%) !important; border-color: #BBF7D0 !important;}
+[data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"] {background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 70%) !important; border-color: #FDE68A !important;}
+[data-testid="stColumn"]:nth-child(4) [data-testid="stMetric"] {background: linear-gradient(135deg, #EEF2FF 0%, #FFFFFF 70%) !important; border-color: #C7D2FE !important;}
+.lp-ov-card:nth-child(1) {background: linear-gradient(160deg, #EEF2FF 0%, #FFFFFF 65%) !important; border-color: #C7D2FE !important;}
+.lp-ov-card:nth-child(2) {background: linear-gradient(160deg, #E0F2FE 0%, #FFFFFF 65%) !important; border-color: #BAE6FD !important;}
+.lp-ov-card:nth-child(3) {background: linear-gradient(160deg, #FEF3C7 0%, #FFFFFF 65%) !important; border-color: #FDE68A !important;}
+.lp-ov-card:nth-child(4) {background: linear-gradient(160deg, #DCFCE7 0%, #FFFFFF 65%) !important; border-color: #BBF7D0 !important;}
+div[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stForm"] {background: linear-gradient(180deg, #F5F7FF 0%, #FFFFFF 45%) !important; border-color: #DDE3F7 !important;}
+[data-testid="stExpander"] details {background: linear-gradient(180deg, #F8F9FF 0%, #FFFFFF 60%) !important; border-color: #DDE3F7 !important;}
+[data-testid="stExpander"] summary:hover {color: #4338CA;}
+.stTextInput input, .stNumberInput input, [data-baseweb="select"] > div, .stTextInput [data-baseweb="input"], .stNumberInput [data-baseweb="input"] {background: #F8FAFF !important; border-color: #DDE3F7 !important;}
+[data-testid="stMain"] [data-testid="stColumn"]:nth-child(1) button[kind="secondary"] {background: linear-gradient(135deg, #EEF2FF, #FFFFFF) !important; border-color: #C7D2FE !important; color: #3730A3 !important;}
+[data-testid="stMain"] [data-testid="stColumn"]:nth-child(2) button[kind="secondary"] {background: linear-gradient(135deg, #E0F2FE, #FFFFFF) !important; border-color: #BAE6FD !important; color: #075985 !important;}
+[data-testid="stMain"] [data-testid="stColumn"]:nth-child(3) button[kind="secondary"] {background: linear-gradient(135deg, #FFE4E6, #FFFFFF) !important; border-color: #FECDD3 !important; color: #9F1239 !important;}
+[data-testid="stMain"] button[kind="secondary"] p {color: inherit !important;}
+[data-testid="stMain"] [data-testid="stPageLink"] a {background: linear-gradient(135deg, #EEF2FF, #FFFFFF) !important; border-color: #C7D2FE !important;}
+[data-testid="stAlertContainer"] {border-radius: 12px !important;}
 @media (prefers-reduced-motion: reduce) {* {animation: none !important; transition: none !important;}}
 </style>
 """
@@ -289,6 +340,8 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 import bgfx
 bgfx.render(False)  # no animated background in the professional theme
+import fx
+fx.render()
 
 # ---------------------------------------------------------------- phone approval view (?approve=<id>)
 _aid = st.query_params.get("approve")
