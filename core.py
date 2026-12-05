@@ -28,7 +28,9 @@ def run(request: str, mandate: Mandate, attack_mode: bool = False, rails: tuple 
         result["payment"] = _pay(result, mandate, decision.status, decision.risk_score)
         result["entry"] = audit.append("PAID", actor, payment_ref=result["payment"]["id"], **common)
     elif decision.status == ASK_USER:
+        import approvals
         result["entry"] = audit.append("ASKED_USER", actor, **common)
+        result["approval_id"] = approvals.create(mandate.mandate_id, request, cart, result["total"], decision.reasons)
     else:
         result["entry"] = audit.append("BLOCKED", actor, **common)
     return result

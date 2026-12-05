@@ -43,6 +43,36 @@ CSS = """
 """
 st.markdown(CSS, unsafe_allow_html=True)
 
+# ---------------------------------------------------------------- phone approval view (?approve=<id>)
+_aid = st.query_params.get("approve")
+if _aid:
+    import approvals
+
+    ap = approvals.get(_aid)
+    st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1><p>Your agent needs your approval</p></div>',
+                unsafe_allow_html=True)
+    if not ap:
+        st.error("Unknown or expired approval request.")
+    elif ap["status"] != "pending":
+        st.success(f"Already {ap['status']}. You can close this page.")
+    else:
+        st.markdown(f'<span class="lp-badge">🤖 Agent request</span><span class="lp-badge">mandate {ap["mandate_id"]}</span>',
+                    unsafe_allow_html=True)
+        st.markdown(f"**You asked:** {ap['request']}")
+        for it in ap["cart"]:
+            st.markdown(f"- {it['quantity']} × {it['name']} ({it['merchant']}) · €{it['price_eur'] * it['quantity']:.2f}")
+        st.markdown(f"### Total €{ap['total_eur']:.2f}")
+        st.markdown('<div class="lp-card lp-ask"><b>Why LeashPay is asking</b><ul>'
+                    + "".join(f"<li>{r}</li>" for r in ap["reasons"]) + "</ul></div>", unsafe_allow_html=True)
+        c_ok, c_no = st.columns(2)
+        if c_ok.button("✅ Approve", type="primary", width="stretch"):
+            approvals.decide(_aid, True)
+            st.rerun()
+        if c_no.button("❌ Reject", width="stretch"):
+            approvals.decide(_aid, False)
+            st.rerun()
+    st.stop()
+
 # ---------------------------------------------------------------- state
 ss = st.session_state
 ss.setdefault("mandate", None)
@@ -188,13 +218,37 @@ with tab_pay:
             decision_card(res)
 
             pending = res["decision"].status == "ASK_USER" and res["entry"]["event"] == "ASKED_USER"
+            if pending and res.get("approval_id"):
+                import approvals
+
+                url = approvals.approval_url(res["approval_id"])
+                q1, q2 = st.columns([1, 2])
+                q1.image(approvals.qr_png(url), width=190)
+                q2.markdown('<span class="lp-badge human">📱 Approve on your phone</span>', unsafe_allow_html=True)
+                q2.markdown(f"Scan the QR code (same Wi-Fi) or open:  \n`{url}`")
+                q2.caption("Waiting for your decision… the payment runs on this machine only after you approve.")
+
+                @st.fragment(run_every=2)
+                def _wait_for_phone():
+                    ap = approvals.get(res["approval_id"])
+                    if ap and ap["status"] != "pending" and ss.result is res:
+                        ss.result = core.user_decides(res, ss.mandate, ap["status"] == "approved")
+                        st.rerun(scope="app")
+
+                _wait_for_phone()
             if pending:
-                st.markdown('<span class="lp-badge human">👤 Human decision required</span>', unsafe_allow_html=True)
+                st.markdown('<span class="lp-badge human">👤 Or decide here</span>', unsafe_allow_html=True)
                 a1, a2, _ = st.columns([1, 1, 3])
                 if a1.button("✅ Approve", type="primary"):
+                    if res.get("approval_id"):
+                        import approvals
+                        approvals.decide(res["approval_id"], True)
                     ss.result = core.user_decides(res, ss.mandate, True)
                     st.rerun()
                 if a2.button("❌ Reject"):
+                    if res.get("approval_id"):
+                        import approvals
+                        approvals.decide(res["approval_id"], False)
                     ss.result = core.user_decides(res, ss.mandate, False)
                     st.rerun()
 
