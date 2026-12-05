@@ -165,8 +165,10 @@ with tab_audit:
     v1, v2, v3 = st.columns([1, 1, 2])
     if v1.button("🔍 Verify chain", type="primary"):
         ok, bad = audit.verify_chain()
-        (st.success("Chain intact: no entry has been altered.") if ok
-         else st.error(f"Tampering detected at entry #{bad}: its hash no longer matches."))
+        if ok:
+            st.success("Chain intact: no entry has been altered.")
+        else:
+            st.error(f"Tampering detected at entry #{bad}: its hash no longer matches.")
     if rows and v2.button("🧪 Simulate tampering"):
         audit.tamper(rows[-1]["id"] if len(rows) == 1 else rows[len(rows) // 2]["id"])
         st.warning("An attacker edited one stored row. Now press Verify chain.")
