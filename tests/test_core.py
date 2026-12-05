@@ -273,6 +273,39 @@ def test_signup_and_login(tmp_path):
     assert b"correct-horse" not in b"".join(x if isinstance(x, bytes) else str(x).encode() for x in row)
 
 
+def test_signup_works_without_scrypt(tmp_path, monkeypatch):
+    """macOS system Python (LibreSSL) has no hashlib.scrypt: sign up and log in must still work."""
+    import hashlib
+    import users
+    monkeypatch.delattr(hashlib, "scrypt", raising=False)
+    db = str(tmp_path / "u.db")
+    u = users.signup("saniya", "mac-password-1", db=db)
+    assert users.login("saniya", "mac-password-1", db=db) == u
+    assert users.login("saniya", "nope-nope-nope", db=db) is None
+
+
+def test_old_scrypt_accounts_still_log_in(tmp_path, monkeypatch):
+    """A users table made by the first version (no algo column, scrypt hashes) keeps working."""
+    import hashlib
+    import sqlite3
+    import time as _t
+    import users
+    db = str(tmp_path / "old.db")
+    salt = b"s" * 16
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE users (user_id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT "
+              "NULL, salt BLOB NOT NULL, pw_hash BLOB NOT NULL, created_at REAL NOT NULL)")
+    c.execute("INSERT INTO users VALUES (?, ?, ?, ?, ?, ?)",
+              ("user-old", "old", "Old", salt, hashlib.scrypt(b"old-password", salt=salt, **users._SCRYPT), _t.time()))
+    c.commit()
+    c.close()
+    assert users.login("old", "old-password", db=db)["user_id"] == "user-old"
+    users.signup("new", "new-password", db=db)  # mixed table: new rows use PBKDF2
+    assert users.login("new", "new-password", db=db)["user_id"] == "user-new"
+    monkeypatch.delattr(hashlib, "scrypt")
+    assert users.login("old", "old-password", db=db) is None  # cannot check scrypt here: refuse, do not crash
+
+
 def test_signup_rejects_bad_input(tmp_path):
     import users
     db = str(tmp_path / "u.db")

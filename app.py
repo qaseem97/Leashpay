@@ -114,7 +114,7 @@ if not ss.user:
                             st.rerun()
                         except ValueError as exc:
                             st.error(str(exc))
-        st.caption("🔒 Passwords are stored only as a salted scrypt hash on this machine.")
+        st.caption("🔒 Passwords are stored only as a salted PBKDF2 hash on this machine.")
     st.stop()
 
 
