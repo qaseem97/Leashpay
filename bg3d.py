@@ -32,29 +32,38 @@ _JS = r"""
   if (D.getElementById(ID)) { return; }           // already running (reruns)
 
   var app = D.querySelector('.stApp') || D.body;
-  var bg = W.getComputedStyle(app).backgroundColor || 'rgb(14,17,23)';
-  var m = bg.match(/\d+(\.\d+)?/g) || [14, 17, 23];
-  var lum = (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255;
-  var dark = lum < 0.5;
+  var DARK = { bg: '#0e1117', node: [125, 211, 252], link: [129, 140, 248], star: [203, 213, 225], ok: [74, 222, 128], bad: [248, 113, 113], a: 1.0 };
+  var LIGHT = { bg: '#ffffff', node: [37, 99, 235],  link: [99, 102, 241],  star: [100, 116, 139], ok: [22, 163, 74],  bad: [220, 38, 38],  a: 0.75 };
+  var C = DARK, themeKey = '';
 
-  // move the theme background to the page root so the canvas can sit between it and the app
+  // The app's own background is made transparent, so the theme is read from the
+  // text colour instead (light text = dark theme). Re-checked every ~0.5 s so a
+  // switch between light and dark mode is picked up live.
   var css = D.createElement('style');
   css.id = ID + '-css';
-  css.textContent =
-    'html,body{background:' + bg + ' !important;}' +
-    '.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"],[data-testid="stBottomBlockContainer"]{background:transparent !important;}' +
-    '.stApp{z-index:1;}' +
-    '#' + ID + '{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;}';
   D.head.appendChild(css);
+  function syncTheme() {
+    var col = W.getComputedStyle(app).color || 'rgb(250,250,250)';
+    var m = col.match(/\d+(\.\d+)?/g) || [250, 250, 250];
+    var lum = (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255;
+    var key = lum > 0.5 ? 'dark' : 'light';
+    if (key === themeKey) return;
+    themeKey = key;
+    C = key === 'dark' ? DARK : LIGHT;
+    css.textContent =
+      'html,body{background:' + C.bg + ' !important;}' +
+      '.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"],[data-testid="stBottomBlockContainer"]{background:transparent !important;}' +
+      '.stApp{z-index:1;}' +
+      '#' + ID + '{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;}';
+  }
+  syncTheme();
+  var lastSync = 0;
 
   var cv = D.createElement('canvas');
   cv.id = ID;
   D.body.insertBefore(cv, D.body.firstChild);
   var ctx = cv.getContext('2d');
 
-  var C = dark
-    ? { node: [125, 211, 252], link: [129, 140, 248], star: [203, 213, 225], ok: [74, 222, 128], bad: [248, 113, 113], a: 1.0 }
-    : { node: [37, 99, 235],  link: [99, 102, 241],  star: [100, 116, 139], ok: [22, 163, 74],  bad: [220, 38, 38],  a: 0.75 };
   function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a * C.a).toFixed(3) + ')'; }
 
   // ---- globe nodes (fibonacci sphere)
@@ -125,6 +134,7 @@ _JS = r"""
   function frame(now) {
     if (!running) return;
     var t = (now - T0) / 1000;
+    if (t - lastSync > 0.5) { syncTheme(); lastSync = t; }
     ctx.clearRect(0, 0, w, h);
 
     // stars drifting towards the viewer
