@@ -79,6 +79,69 @@ ss.setdefault("mandate", None)
 ss.setdefault("result", None)
 ss.setdefault("request", "Order a margherita pizza under 20 euro")
 
+
+# ---------------------------------------------------------------- readable views
+def _num(v) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def bank_limit_view(lim: dict) -> None:
+    """OBP counterparty limit as progress bars (what the bank will still allow the agent)."""
+    sts = lim.get("status") or {}
+    cur = lim.get("currency", "EUR")
+    spent, cap = _num(sts.get("max_total_amount_status")), _num(lim.get("max_total_amount"))
+    n_used = int(_num(sts.get("max_number_of_transactions_status")))
+    n_cap = int(_num(lim.get("max_number_of_transactions")))
+    single = _num(lim.get("max_single_amount"))
+    st.markdown("**🏦 What the bank still allows**")
+    st.progress(min(1.0, spent / cap) if cap else 0.0,
+                text=f"Spent {cur} {spent:.2f} of {cap:.2f} · {cur} {max(0.0, cap - spent):.2f} left")
+    st.progress(min(1.0, n_used / n_cap) if n_cap else 0.0,
+                text=f"Payments {n_used} of {n_cap} · {max(0, n_cap - n_used)} left")
+    st.caption(f"Max per payment: {cur} {single:.2f} · enforced by the bank, not by LeashPay")
+    with st.expander("Raw bank response"):
+        st.json(lim)
+
+
+_DECISION_STYLE = {"APPROVE": ("lp-approve", "✅ Approved"), "USER_APPROVED": ("lp-approve", "✅ Approved by user"),
+                   "ASK_USER": ("lp-ask", "⚠️ Asked the user"), "BLOCK": ("lp-block", "🛑 Blocked"),
+                   "USER_REJECTED": ("lp-block", "✋ Rejected by user"), "REFUNDED": ("lp-ask", "💸 Refunded")}
+
+
+def receipt_view(rc: dict | None, where: str = "") -> None:
+    """Dispute receipt as a human-readable card, with the JSON one click away."""
+    if not rc:
+        st.caption("No receipt.")
+        return
+    cls, label = _DECISION_STYLE.get(rc["decision"], ("lp-ask", rc["decision"]))
+    who = ("👤 " if rc["actor"].startswith("human") else "🤖 ") + rc["actor"].split(":", 1)[-1]
+    when = datetime.fromtimestamp(rc["timestamp"]).strftime("%d %b %Y, %H:%M:%S")
+    items = "".join(
+        f"<li>{i.get('quantity', 1)} × {i['name']} <span class='lp-small'>({i['merchant']}, {i['category']})</span>"
+        f" · €{i['price_eur'] * i.get('quantity', 1):.2f}</li>" for i in rc["cart"])
+    reasons = "".join(f"<li>{r}</li>" for r in rc["reasons"])
+    pay = rc["payment_ref"] or "none (no money moved)"
+    st.markdown(
+        f'<div class="lp-card {cls}"><h3>🧾 Receipt #{rc["entry_id"]} · {label}</h3>'
+        f'<div class="lp-small">{when} · {who} · mandate <code>{rc["mandate_id"]}</code></div>'
+        f'<p style="margin:10px 0 4px 0"><b>Request:</b> “{rc["request"]}”</p>'
+        f'<b>Cart</b><ul>{items}</ul><p style="margin:4px 0"><b>Total:</b> €{rc["total_eur"]:.2f}</p>'
+        f'<b>Why</b><ul>{reasons}</ul>'
+        f'<p style="margin:6px 0"><b>Payment:</b> <code>{pay}</code></p>'
+        f'<div class="lp-small">🔐 Mandate hash <code>{rc["mandate_hash"][:16]}…</code> · '
+        f'audit hash <code>{rc["audit_entry_hash"][:16]}…</code> · '
+        f'receipt hash <code>{rc["receipt_hash"][:16]}…</code></div></div>',
+        unsafe_allow_html=True)
+    c1, c2 = st.columns([1, 3])
+    c1.download_button("⬇️ Download receipt", data=json.dumps(rc, indent=2),
+                       file_name=f"leashpay-receipt-{rc['entry_id']}.json", mime="application/json",
+                       key=f"dl-{where}-{rc['entry_id']}-{rc['receipt_hash'][:6]}")
+    if c2.toggle("Show raw JSON", key=f"raw-{where}-{rc['entry_id']}-{rc['receipt_hash'][:6]}"):
+        st.json(rc)
+
 # ---------------------------------------------------------------- sidebar: mandate
 with st.sidebar:
     st.header("🔏 Spending mandate")
@@ -126,7 +189,7 @@ with st.sidebar:
             if st.button("Show bank limit status", width="stretch"):
                 stt = payments.obp_limit_status(ss.mandate.mandate_id)
                 if stt["ok"]:
-                    st.json(stt["status"])
+                    bank_limit_view(stt["status"])
                 else:
                     st.error("OBP: " + stt["detail"])
     st.divider()
@@ -295,7 +358,7 @@ with tab_pay:
                     st.rerun()
 
             with st.expander("🧾 Dispute receipt for this decision"):
-                st.json(audit.receipt(res["entry"]["id"]))
+                receipt_view(audit.receipt(res["entry"]["id"]), where="checkout")
                 st.caption("Refunds can be raised from this receipt in the Audit log tab.")
 
 # ---------------------------------------------------------------- audit tab
@@ -324,7 +387,7 @@ with tab_audit:
                      hide_index=True, width="stretch")
         pick = st.selectbox("Show receipt for entry", [r["id"] for r in rows])
         rc = audit.receipt(pick)
-        st.json(rc)
+        receipt_view(rc, where="audit")
         if rc and rc["payment_ref"] and "->" not in rc["payment_ref"] and rc["decision"] in ("APPROVE", "USER_APPROVED"):
             if st.button("💸 Raise dispute and refund via Stripe"):
                 try:
