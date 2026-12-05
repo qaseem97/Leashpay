@@ -24,6 +24,7 @@ except Exception:  # older Streamlit
 
 CSS = """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 /* Hash-chain visual */
 .lp-chain {display:flex; align-items:center; gap:8px; overflow-x:auto; padding:12px 4px; margin:8px 0 14px 0;}
 .lp-chain-more {font-size:.82rem; color:#64748b; white-space:nowrap; padding:0 6px; font-weight:600;}
@@ -126,6 +127,40 @@ div[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] deta
 .lp-ov-card h4 {margin: 0 0 6px 0; padding: 0; font-size: 1.05rem;}
 .lp-ov-card p {margin: 0; font-size: .88rem; color: #9aa4b2; line-height: 1.45;}
 @media (max-width: 900px) {.lp-ov {grid-template-columns: repeat(2, 1fr);}}
+/* ---- brand layer: type, amber primary, motion ---- */
+html, body, .stApp, [data-testid="stMarkdownContainer"], button, input, textarea, select {font-family: 'Inter', 'Source Sans Pro', sans-serif;}
+h1, h2, h3, h4, .lp-hero h1, .lp-page-title h2, [data-testid="stMetricValue"], .lp-ov-card h4 {font-family: 'Space Grotesk', 'Inter', sans-serif !important; letter-spacing: -0.4px;}
+.stButton button, .stFormSubmitButton button, .stDownloadButton button, [data-testid="stPageLink"] a {
+    border-radius: 12px !important; transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;}
+.stButton button:hover, .stFormSubmitButton button:hover, .stDownloadButton button:hover {
+    transform: translateY(-1px); border-color: #F2B544 !important; box-shadow: 0 6px 24px rgba(242,181,68,.18);}
+button[kind="primary"], button[kind="primaryFormSubmit"] {
+    background: linear-gradient(135deg, #F8D98F 0%, #F2B544 45%, #E39B1B 100%) !important;
+    color: #0E1424 !important; border: none !important; font-weight: 700 !important;
+    box-shadow: 0 6px 22px rgba(242,181,68,.28);}
+button[kind="primary"] p, button[kind="primaryFormSubmit"] p {color: #0E1424 !important; font-weight: 700;}
+button[kind="secondary"] {background: rgba(148,163,184,.08) !important; border: 1px solid rgba(148,163,184,.28) !important;}
+[data-testid="stPageLink"] a {padding: 8px 12px; background: rgba(148,163,184,.06); border: 1px solid rgba(148,163,184,.20);}
+[data-testid="stPageLink"] a:hover {border-color: #F2B544; background: rgba(242,181,68,.10);}
+[data-testid="stMetric"] {position: relative; overflow: hidden;}
+[data-testid="stMetric"]::before {content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, #F2B544, rgba(165,180,252,.8)); opacity: .85;}
+.stTextInput input, .stNumberInput input, [data-baseweb="select"] > div {border-radius: 10px !important;}
+.lp-gauge-cut {background: #10162a !important;}
+.lp-card {backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);}
+.lp-step {background: rgba(20,28,49,.85); backdrop-filter: blur(6px);}
+@keyframes lpUp {from {opacity: 0; transform: translateY(10px);} to {opacity: 1; transform: none;}}
+.lp-ov-card, [data-testid="stMetric"], .lp-card, .lp-page-title, .lp-steps {animation: lpUp .45s ease-out both;}
+.lp-ov-card:nth-child(2) {animation-delay: .06s;} .lp-ov-card:nth-child(3) {animation-delay: .12s;} .lp-ov-card:nth-child(4) {animation-delay: .18s;}
+/* login */
+.lp-login-hero {text-align: center; margin: 4vh 0 18px 0;}
+.lp-login-hero img {width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 12px 40px rgba(242,181,68,.35);}
+.lp-login-hero h1 {font-size: 3rem; margin: 14px 0 4px 0; padding: 0;
+    background: linear-gradient(90deg, #F2B544 0%, #F6D38B 40%, #A5B4FC 100%); -webkit-background-clip: text; background-clip: text; color: transparent;}
+.lp-login-hero p {color: #A9B4C9; font-size: 1.1rem; margin: 0;}
+.lp-chips {display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 6px 0;}
+.lp-chips span {font-size: .82rem; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(148,163,184,.28);
+    background: rgba(148,163,184,.07); color: #CBD5E1;}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -174,7 +209,10 @@ ss.setdefault("user", None)
 if not ss.user:
     import users
 
-    st.markdown(HERO, unsafe_allow_html=True)
+    st.markdown(f'''<div class="lp-login-hero"><img src="{LOGO_MARK}" alt="LeashPay logo"><h1>LeashPay</h1>
+<p>Guardrails for AI agents that pay.</p>
+<div class="lp-chips"><span>🔏 Signed mandates</span><span>🛡️ Prompt-injection defence</span><span>📱 Phone approval</span><span>⛓️ Tamper-proof audit</span></div></div>''',
+                unsafe_allow_html=True)
     _, mid, _ = st.columns([1, 1.4, 1])
     with mid:
         t_login, t_signup = st.tabs(["🔑 Log in", "✨ Sign up"])
