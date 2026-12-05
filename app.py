@@ -58,6 +58,33 @@ CSS = """
 .lp-arrow {color:#6b7280; font-size:1.1rem;}
 .lp-evil {font-family: ui-monospace, monospace; font-size:.85rem; background: rgba(239,68,68,.08);
           border-left: 3px solid #ef4444; padding: 10px 12px; border-radius: 6px; color:#fca5a5;}
+
+/* Risk gauge + Intent bar (Decision card) */
+.lp-dc-grid {display:flex; justify-content:space-between; align-items:center; gap:18px; flex-wrap:wrap;}
+.lp-dc-main {flex:1; min-width:240px;}
+.lp-gauge-box {width:168px; text-align:center; flex-shrink:0;}
+.lp-gauge {position:relative; width:160px; height:80px; margin:0 auto; overflow:hidden; border-radius:80px 80px 0 0;}
+.lp-gauge-arc {width:160px; height:160px; border-radius:50%;
+               background:conic-gradient(from 270deg,
+                 #22c55e 0deg 88.2deg,
+                 #eab308 88.2deg 160.2deg,
+                 #ef4444 160.2deg 180deg,
+                 transparent 180deg 360deg);}
+.lp-gauge-cut {position:absolute; left:24px; top:24px; width:112px; height:112px; border-radius:50%;
+               background:#ffffff;}
+@media (prefers-color-scheme: dark) {
+    .lp-gauge-cut {background:#0e1117;}
+}
+.lp-gauge-needle {position:absolute; left:78px; bottom:0; width:4px; height:68px; border-radius:2px;
+                  transform-origin:bottom center; transition:transform .3s ease;}
+.lp-gauge-hub {position:absolute; left:73px; bottom:-7px; width:14px; height:14px; border-radius:50%;}
+.lp-gauge-val {font-size:1.25rem; font-weight:800; line-height:1.1; margin-top:4px;}
+.lp-gauge-lbl {font-size:.74rem; font-weight:700; letter-spacing:.5px; opacity:.85;}
+.lp-intent-wrap {margin-top:8px; text-align:left;}
+.lp-intent-top {display:flex; justify-content:space-between; font-size:.72rem; font-weight:600; opacity:.85; margin-bottom:3px;}
+.lp-intent-track {height:6px; border-radius:999px; background:rgba(148,163,184,.28); overflow:hidden;}
+.lp-intent-fill {height:100%; border-radius:999px;}
+          
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -468,10 +495,28 @@ def decision_card(res: dict) -> None:
     intent = d.intent or {}
     if intent.get("explanation") and not any(r.startswith("Intent") for r in d.reasons):
         reasons += f"<li>Intent: {intent['explanation']}</li>"
+    score = max(0, min(100, int(d.risk_score)))
+    deg = -90.0 + (score / 100.0) * 180.0
+    status_lbl = (res.get("entry") or {}).get("decision") or d.status
+    needle_col = {"APPROVE": "#16a34a", "USER_APPROVED": "#16a34a", "ASK_USER": "#d97706",
+                  "BLOCK": "#dc2626", "USER_REJECTED": "#dc2626"}.get(status_lbl, "#d97706")
+
+    # --- ADDED: Build the 160px semicircle risk gauge HTML ---
+    gauge = (
+        f'<div class="lp-gauge-box"><div class="lp-gauge"><div class="lp-gauge-arc"></div>'
+        f'<div class="lp-gauge-cut"></div>'
+        f'<div class="lp-gauge-needle" style="background:{needle_col};transform:rotate({deg:.1f}deg);"></div>'
+        f'<div class="lp-gauge-hub" style="background:{needle_col};"></div></div>'
+        f'<div class="lp-gauge-val" style="color:{needle_col};">{score}/100</div>'
+        f'<div class="lp-gauge-lbl">{status_lbl}</div></div>'
+    )
+
+    # --- CHANGED: Replaced plain "Risk score X/100" text with a 2-column grid (reasons left, gauge right) ---
     st.markdown(
-        f'<div class="lp-card {cls}"><h3>{icon} {title}</h3>'
-        f'<div>Risk score <b>{d.risk_score}/100</b> · Intent match <b>{intent.get("match_score", 0):.2f}</b> · '
-        f'Total <b>€{res["total"]:.2f}</b></div><ul>{reasons}</ul></div>',
+        f'<div class="lp-card {cls}"><div class="lp-dc-grid"><div class="lp-dc-main">'
+        f'<h3>{icon} {title}</h3>'
+        f'<div>Intent match <b>{intent.get("match_score", 0):.2f}</b> · Total <b>€{res["total"]:.2f}</b></div>'
+        f'<ul>{reasons}</ul></div>{gauge}</div></div>',
         unsafe_allow_html=True,
     )
     if d.status == "BLOCK" and any(i["category"] == "gift_cards" for i in res["cart"]):
