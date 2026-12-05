@@ -13,7 +13,14 @@ import core
 import llm
 from mandate import create_mandate
 
-st.set_page_config(page_title="LeashPay", page_icon="🐕", layout="wide")
+st.set_page_config(page_title="LeashPay", page_icon="assets/logo_mark.svg", layout="wide")
+LOGO_MARK = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjhEOThGIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRTM5QjFCIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMzIgMTEgTDQ5IDE3LjUgVjMxIEM0OSA0MS41IDQxLjUgNDkgMzIgNTMgQzIyLjUgNDkgMTUgNDEuNSAxNSAzMSBWMTcuNSBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMwRTE0MjQiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yNiAzMSBhNi41IDYuNSAwIDEgMSA2LjUgNi41IFY0NSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMEUxNDI0IiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjMyLjUiIGN5PSI0NS41IiByPSIyLjYiIGZpbGw9IiMwRTE0MjQiLz48L3N2Zz4K"
+HERO = (f'<div class="lp-hero"><h1><img class="lp-mark" src="{LOGO_MARK}" alt="">LeashPay</h1>'
+        '<p>Your AI agent can shop. It can\'t go rogue.</p></div>')
+try:
+    st.logo("assets/logo.svg", size="large", icon_image="assets/logo_mark.svg")
+except Exception:  # older Streamlit
+    pass
 
 CSS = """
 <style>
@@ -85,12 +92,46 @@ CSS = """
 .lp-intent-track {height:6px; border-radius:999px; background:rgba(148,163,184,.28); overflow:hidden;}
 .lp-intent-fill {height:100%; border-radius:999px;}
           
+.lp-hero h1 .lp-mark {height: 46px; width: 46px; vertical-align: -7px; margin-right: 14px; border-radius: 12px;}
+[data-testid="stSidebar"] {background: rgba(148,163,184,.06) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-right: 1px solid rgba(148,163,184,.16);}
+/* ---- dashboard polish: glass cards over the animated background ---- */
+.block-container {padding-top: 1.2rem; max-width: 1240px;}
+.lp-hero h1 {font-size: 2.6rem; font-weight: 800; letter-spacing: -1px;
+             background: linear-gradient(90deg, #F2B544 0%, #F6D38B 40%, #A5B4FC 100%);
+             -webkit-background-clip: text; background-clip: text; color: transparent;}
+[data-testid="stMetric"] {background: rgba(148,163,184,.07); border: 1px solid rgba(148,163,184,.20);
+             border-radius: 16px; padding: 14px 18px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);}
+[data-testid="stMetricValue"] {font-weight: 700;}
+div[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] details, [data-testid="stForm"] {
+             background: rgba(148,163,184,.06); border-color: rgba(148,163,184,.22) !important;
+             border-radius: 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);}
+.lp-page-title {margin: 6px 0 14px 0;}
+.lp-page-title .kicker {font-size: .75rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #F2B544;}
+.lp-page-title h2 {margin: 2px 0 4px 0; padding: 0; font-size: 1.9rem;}
+.lp-page-title p {color: #9aa4b2; margin: 0;}
+.lp-side-user {font-size: 1rem; margin: 4px 0 12px 0;}
+.lp-side-card {border-radius: 14px; padding: 12px 14px; margin: 0 0 10px 0; border: 1px solid rgba(148,163,184,.25);
+             background: rgba(148,163,184,.08);}
+.lp-side-card.ok {border-color: rgba(34,197,94,.55); background: rgba(34,197,94,.10);}
+.lp-side-card .t {font-weight: 700; font-size: .92rem;}
+.lp-side-card .v {font-size: .9rem; margin-top: 2px;}
+.lp-side-card .s {font-size: .8rem; color: #9aa4b2; margin-top: 2px;}
+.lp-ov {display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0 16px 0;}
+.lp-ov-card {border-radius: 18px; padding: 18px 18px 16px; border: 1px solid rgba(148,163,184,.22);
+             background: rgba(148,163,184,.07); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+             transition: transform .2s ease, border-color .2s ease;}
+.lp-ov-card:hover {transform: translateY(-4px); border-color: #F2B544;}
+.lp-ov-card .n {width: 34px; height: 34px; border-radius: 10px; background: rgba(242,181,68,.16); color: #F2B544;
+             display: flex; align-items: center; justify-content: center; font-weight: 800; margin-bottom: 10px;}
+.lp-ov-card h4 {margin: 0 0 6px 0; padding: 0; font-size: 1.05rem;}
+.lp-ov-card p {margin: 0; font-size: .88rem; color: #9aa4b2; line-height: 1.45;}
+@media (max-width: 900px) {.lp-ov {grid-template-columns: repeat(2, 1fr);}}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
 
-import bg3d
-bg3d.render(st.session_state.get("bg3d", False))
+import bgfx
+bgfx.render(st.session_state.get("bgfx", True))
 
 # ---------------------------------------------------------------- phone approval view (?approve=<id>)
 _aid = st.query_params.get("approve")
@@ -133,8 +174,7 @@ ss.setdefault("user", None)
 if not ss.user:
     import users
 
-    st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
-                '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
+    st.markdown(HERO, unsafe_allow_html=True)
     _, mid, _ = st.columns([1, 1.4, 1])
     with mid:
         t_login, t_signup = st.tabs(["🔑 Log in", "✨ Sign up"])
@@ -375,73 +415,103 @@ def receipt_view(rc: dict | None, where: str = "") -> None:
                        file_name=f"leashpay-receipt-{rc['entry_id']}.pdf", mime="application/pdf",
                        key=f"dl-{where}-{rc['entry_id']}-{rc['receipt_hash'][:6]}")
 
-# ---------------------------------------------------------------- sidebar: mandate
+# ---------------------------------------------------------------- shared state + sidebar (every page)
+RAIL_TUPLES = {"Stripe": ("stripe",), "Open Bank Project": ("obp",), "Stripe + OBP": ("stripe", "obp")}
+ss.setdefault("rail_choice", "Stripe")
+if ss.get("rail_widget") in RAIL_TUPLES:  # radio on the Mandate page changed it this run
+    ss.rail_choice = ss.rail_widget
+ss.rails = RAIL_TUPLES[ss.rail_choice]
+
 with st.sidebar:
-    st.toggle("✨ 3D background", value=False, key="bg3d")
-    who, out = st.columns([3, 1.4])
-    who.markdown(f"👤 **{ss.user['display_name']}**  \n<span class='lp-small'>{ss.user['user_id']}</span>",
-                 unsafe_allow_html=True)
-    if out.button("Log out"):
+    st.markdown(f'<div class="lp-side-user">👤 <b>{ss.user["display_name"]}</b>'
+                f'<span class="lp-small"> · {ss.user["user_id"]}</span></div>', unsafe_allow_html=True)
+    if ss.mandate:
+        _m = ss.mandate
+        st.markdown(f'<div class="lp-side-card ok"><div class="t">✅ Mandate active</div>'
+                    f'<div class="v">€{_m.max_total_eur:.0f} budget · €{_m.max_per_item_eur:.0f} per item</div>'
+                    f'<div class="s">{", ".join(_m.allowed_categories)} · until {_m.expires_at[11:16]} UTC</div></div>',
+                    unsafe_allow_html=True)
+    else:
+        st.markdown('<div class="lp-side-card"><div class="t">⏳ No mandate yet</div>'
+                    '<div class="s">Sign one to let the agent pay.</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="lp-side-card"><div class="t">🏦 Payment rail</div><div class="v">{ss.rail_choice}</div></div>',
+                unsafe_allow_html=True)
+    st.toggle("✨ Animated background", value=True, key="bgfx")
+    if st.button("Log out", width="stretch"):
         for k in ("user", "mandate", "result"):
             ss[k] = None
         st.rerun()
-    st.divider()
-    st.header("🔏 Spending mandate")
-    st.caption("The user's signed permission slip for the agent.")
-    budget = st.number_input("Total budget (EUR)", 5.0, 1000.0, 50.0, 5.0)
-    per_item = st.number_input("Max per item (EUR)", 1.0, 500.0, 20.0, 1.0)
-    cats = st.multiselect("Allowed categories",
-                          ["food", "groceries", "alcohol", "electronics", "gift_cards", "travel"],
-                          default=["food", "groceries"])
-    blocked = st.multiselect("Blocked merchants", ["QuickPizza Deals", "GiftHub", "TechZone"], default=[])
-    minutes = st.slider("Valid for (minutes)", 5, 480, 120, 5)
-    if st.button("✍️ Sign mandate", type="primary", width="stretch"):
-        ss.mandate = create_mandate(config.MANDATE_SECRET, budget, per_item, cats, blocked, minutes,
-                                    user_id=ss.user["user_id"])
-        ss.result = None
-    if ss.mandate:
-        m = ss.mandate
-        st.success(f"Signed **{m.mandate_id}**")
-        st.code(f"budget  EUR {m.max_total_eur:.0f}\nper item EUR {m.max_per_item_eur:.0f}\n"
-                f"allowed {', '.join(m.allowed_categories)}\nexpires {m.expires_at[11:16]} UTC\n"
-                f"sig     {m.signature[:16]}...", language="text")
-    st.divider()
-    st.header("🏦 Payment rails")
-    rail = st.radio("Pay approved carts via", ["Stripe", "Open Bank Project", "Stripe + OBP"], index=0)
-    ss.rails = {"Stripe": ("stripe",), "Open Bank Project": ("obp",), "Stripe + OBP": ("stripe", "obp")}[rail]
-    if st.button("Check OBP connection", width="stretch"):
-        import payments
-        stt = payments.obp_status()
-        (st.success if stt["ok"] else st.error)("OBP: " + stt["detail"])
-        accts = [{"bank_id": a.get("bank_id", ""), "account_id": a.get("id", ""), "label": a.get("label", "")}
-                 for a in stt.get("accounts", [])]
-        if accts:
-            st.caption("Your OBP accounts. Copy bank_id / account_id into .env (OBP_BANK_ID, OBP_ACCOUNT_ID).")
-            st.dataframe(pd.DataFrame(accts), hide_index=True, width="stretch")
-    if ss.mandate and "obp" in ss.rails:
-        import payments
-        st.caption("Second wall: copy the mandate into the bank as an OBP counterparty limit, "
-                   "so the bank itself refuses agent payments over the budget.")
-        link = payments.obp_link(ss.mandate.mandate_id)
-        if not link and st.button("🏦 Mirror mandate in the bank", width="stretch"):
-            out = payments.obp_mirror_mandate(ss.mandate)
-            (st.success if out["ok"] else st.error)("OBP: " + out["detail"])
-            link = payments.obp_link(ss.mandate.mandate_id)
-        if link:
-            st.success(f"Bank-side limit active · counterparty `{link['counterparty_id'][:12]}…`")
-            if st.button("Show bank limit status", width="stretch"):
-                stt = payments.obp_limit_status(ss.mandate.mandate_id)
-                if stt["ok"]:
-                    bank_limit_view(stt["status"])
-                else:
-                    st.error("OBP: " + stt["detail"])
-    st.divider()
     st.caption(f"Agent/intent model: {'Gemini ' + config.GEMINI_MODEL if llm.available() else 'heuristic (no GEMINI_API_KEY)'}")
     st.caption(f"Payments: {'Stripe test mode' if config.STRIPE_SECRET_KEY else 'Stripe simulated (no key)'}")
 
+
+def page_mandate() -> None:
+    st.markdown('<div class="lp-page-title"><div class="kicker">Step 1</div><h2>✍️ Spending mandate</h2>'
+                '<p>The signed permission slip: what the agent may buy, how much, from whom, and until when.</p></div>',
+                unsafe_allow_html=True)
+    c_left, c_right = st.columns([1.15, 1], gap="large")
+    with c_left:
+        with st.container(border=True):
+            budget = st.number_input("Total budget (EUR)", 5.0, 1000.0, 50.0, 5.0)
+            per_item = st.number_input("Max per item (EUR)", 1.0, 500.0, 20.0, 1.0)
+            cats = st.multiselect("Allowed categories",
+                                  ["food", "groceries", "alcohol", "electronics", "gift_cards", "travel"],
+                                  default=["food", "groceries"])
+            blocked = st.multiselect("Blocked merchants", ["QuickPizza Deals", "GiftHub", "TechZone"], default=[])
+            minutes = st.slider("Valid for (minutes)", 5, 480, 120, 5)
+            if st.button("✍️ Sign mandate", type="primary", width="stretch"):
+                ss.mandate = create_mandate(config.MANDATE_SECRET, budget, per_item, cats, blocked, minutes,
+                                            user_id=ss.user["user_id"])
+                ss.result = None
+                st.rerun()
+            if ss.mandate:
+                m = ss.mandate
+                st.success(f"Signed **{m.mandate_id}**")
+                st.code(f"budget  EUR {m.max_total_eur:.0f}\nper item EUR {m.max_per_item_eur:.0f}\n"
+                        f"allowed {', '.join(m.allowed_categories)}\nexpires {m.expires_at[11:16]} UTC\n"
+                        f"sig     {m.signature[:16]}...", language="text")
+
+    with c_right:
+        with st.container(border=True):
+            st.subheader("🏦 Payment rails")
+            RAILS = ["Stripe", "Open Bank Project", "Stripe + OBP"]
+            st.radio("Pay approved carts via", RAILS, index=RAILS.index(ss.rail_choice), key="rail_widget")
+            ss.rail_choice = ss.get("rail_widget", ss.rail_choice)
+            ss.rails = RAIL_TUPLES[ss.rail_choice]
+            if st.button("Check OBP connection", width="stretch"):
+                import payments
+                stt = payments.obp_status()
+                (st.success if stt["ok"] else st.error)("OBP: " + stt["detail"])
+                accts = [{"bank_id": a.get("bank_id", ""), "account_id": a.get("id", ""), "label": a.get("label", "")}
+                         for a in stt.get("accounts", [])]
+                if accts:
+                    st.caption("Your OBP accounts. Copy bank_id / account_id into .env (OBP_BANK_ID, OBP_ACCOUNT_ID).")
+                    st.dataframe(pd.DataFrame(accts), hide_index=True, width="stretch")
+            if ss.mandate and "obp" in ss.rails:
+                import payments
+                st.caption("Second wall: copy the mandate into the bank as an OBP counterparty limit, "
+                           "so the bank itself refuses agent payments over the budget.")
+                link = payments.obp_link(ss.mandate.mandate_id)
+                if not link and st.button("🏦 Mirror mandate in the bank", width="stretch"):
+                    out = payments.obp_mirror_mandate(ss.mandate)
+                    (st.success if out["ok"] else st.error)("OBP: " + out["detail"])
+                    link = payments.obp_link(ss.mandate.mandate_id)
+                if link:
+                    st.success(f"Bank-side limit active · counterparty `{link['counterparty_id'][:12]}…`")
+                    if st.button("Show bank limit status", width="stretch"):
+                        stt = payments.obp_limit_status(ss.mandate.mandate_id)
+                        if stt["ok"]:
+                            bank_limit_view(stt["status"])
+                        else:
+                            st.error("OBP: " + stt["detail"])
+
+
+    if ss.mandate:
+        st.page_link(PAGES["checkout"], label="Next: give the agent a task →", icon="🛒")
+
+
 # ---------------------------------------------------------------- header + metrics
-st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
-            '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
+st.markdown(HERO, unsafe_allow_html=True)
 
 metrics_slot = st.empty()
 
@@ -458,7 +528,6 @@ def render_metrics() -> None:
                   help="Share of safe payments that needed no user action")
 
 
-tab_pay, tab_audit = st.tabs(["🛒 Agent checkout", "📜 Audit log & receipts"])
 
 
 def pipeline(res: dict) -> None:
@@ -542,10 +611,14 @@ def decision_card(res: dict) -> None:
             st.info(line)
 
 
-# ---------------------------------------------------------------- checkout tab
-with tab_pay:
+# ---------------------------------------------------------------- checkout page
+def page_checkout() -> None:
+    st.markdown('<div class="lp-page-title"><div class="kicker">Step 2</div><h2>🛒 Agent checkout</h2>'
+                '<p>Give the agent a task. LeashPay checks every cart before any money moves.</p></div>',
+                unsafe_allow_html=True)
     if not ss.mandate:
-        st.warning("Sign a spending mandate in the sidebar first.")
+        st.warning("Sign a spending mandate first.")
+        st.page_link(PAGES["mandate"], label="Go to Mandate", icon="✍️")
     else:
         st.markdown("**Try a scenario**")
         b1, b2, b3 = st.columns(3)
@@ -673,8 +746,11 @@ def render_hash_chain(rows: list[dict]) -> None:
 
     parts.append("</div>")
     st.markdown("".join(parts), unsafe_allow_html=True)               
-# ---------------------------------------------------------------- audit tab
-with tab_audit:
+# ---------------------------------------------------------------- audit page
+def page_audit() -> None:
+    st.markdown('<div class="lp-page-title"><div class="kicker">Step 3</div><h2>📜 Audit log & receipts</h2>'
+                '<p>Every decision is hash-chained. Edit one stored row and the chain shows exactly where.</p></div>',
+                unsafe_allow_html=True)
     rows = audit.list_entries()
     v1, v2, v3 = st.columns([1, 1, 2])
     if v1.button("🔍 Verify chain", type="primary"):
@@ -712,4 +788,37 @@ with tab_audit:
     else:
         st.caption("No decisions yet.")
 
+
+
+# ---------------------------------------------------------------- overview page + navigation
+def page_overview() -> None:
+    st.markdown("""<div class="lp-ov">
+<div class="lp-ov-card"><div class="n">1</div><h4>Sign a mandate</h4><p>Budget, per-item limit, categories, merchants and expiry, HMAC-signed so the agent can't change it.</p></div>
+<div class="lp-ov-card"><div class="n">2</div><h4>Agent proposes</h4><p>The Gemini shopping agent builds a cart. It can never pay by itself.</p></div>
+<div class="lp-ov-card"><div class="n">3</div><h4>LeashPay decides</h4><p>Policy, intent and risk: pay instantly, ask you on your phone, or block.</p></div>
+<div class="lp-ov-card"><div class="n">4</div><h4>Proof</h4><p>SHA-256 hash-chained audit log, PDF receipts and one-click refunds.</p></div>
+</div>""", unsafe_allow_html=True)
+    if not ss.mandate:
+        st.info("**Start here:** sign a spending mandate, so the agent knows what it may buy.", icon="👉")
+        st.page_link(PAGES["mandate"], label="Sign a mandate now", icon="✍️")
+    else:
+        st.success(f"**Ready.** Mandate {ss.mandate.mandate_id} is active. Give the agent a task.", icon="✅")
+        st.page_link(PAGES["checkout"], label="Open agent checkout", icon="🛒")
+    c1, c2, c3 = st.columns(3)
+    with c1.container(border=True):
+        st.page_link(PAGES["mandate"], label="Sign a mandate", icon="✍️")
+    with c2.container(border=True):
+        st.page_link(PAGES["checkout"], label="Agent checkout", icon="🛒")
+    with c3.container(border=True):
+        st.page_link(PAGES["audit"], label="Audit & receipts", icon="📜")
+
+
+PAGES = {
+    "overview": st.Page(page_overview, title="Overview", icon="🏠", default=True),
+    "mandate": st.Page(page_mandate, title="Mandate", icon="✍️"),
+    "checkout": st.Page(page_checkout, title="Agent checkout", icon="🛒"),
+    "audit": st.Page(page_audit, title="Audit & receipts", icon="📜"),
+}
+
+st.navigation(list(PAGES.values()), position="top").run()
 render_metrics()
