@@ -99,5 +99,5 @@ def propose_cart(request: str, attack_mode: bool = False) -> dict:
     cart = _llm_based(request) if llm.available() else None
     if cart:
         return {"cart": cart, "mode": "Gemini agent", "notes": ""}
-    why = "Gemini call failed, see terminal" if llm.available() else "no GEMINI_API_KEY"
+    why = f"Gemini failed: {llm.last_error[:120]}" if llm.available() else "no GEMINI_API_KEY"
     return {"cart": _rule_based(request, attack_mode=False), "mode": f"rule-based agent ({why})", "notes": ""}

@@ -6,6 +6,7 @@ import json
 import config
 
 _client = None
+last_error = ""
 
 
 def _get_client():
@@ -39,5 +40,12 @@ def json_call(prompt: str, system: str = "") -> dict | None:
         )
         return json.loads(resp.text)
     except Exception as exc:  # network, quota, bad JSON
+        global last_error
+        last_error = str(exc)[:300]
         print(f"[llm] Gemini call failed: {exc}")
+        try:
+            with open(".llm_error.log", "a") as fh:
+                fh.write(f"{config.GEMINI_MODEL}: {exc}\n")
+        except OSError:
+            pass
         return None
