@@ -37,6 +37,8 @@ pytest -q                 # 8 tests
 streamlit run app.py
 ```
 
+For the OBP rail, fill `OBP_*` in `.env` (bank and account IDs from the sandbox) and use **Check OBP connection** in the sidebar.
+
 Without keys the app still runs: a rule-based agent, a heuristic intent check and simulated Stripe payments.
 
 ## Demo scenarios
@@ -58,7 +60,7 @@ Without keys the app still runs: a rule-based agent, a heuristic intent check an
 | `policy.py` | Deterministic policy engine |
 | `mandate.py` | Signed mandates |
 | `audit.py` | Hash-chained audit log, receipts, metrics |
-| `payments.py` | Stripe PaymentIntents + Open Bank Project sandbox client |
+| `payments.py` | Payment rails: Stripe PaymentIntents and Open Bank Project sandbox transfers (choose Stripe, OBP or both in the sidebar) |
 | `catalog.py` | Mock merchant catalog incl. one poisoned listing |
 
 ## Path to production

@@ -19,6 +19,11 @@ OBP_USERNAME = os.getenv("OBP_USERNAME", "")
 OBP_PASSWORD = os.getenv("OBP_PASSWORD", "")
 OBP_CONSUMER_KEY = os.getenv("OBP_CONSUMER_KEY", "")
 OBP_API_VERSION = os.getenv("OBP_API_VERSION", "v5.1.0")
+# Accounts used for the OBP rail (fill once mentors give test accounts)
+OBP_BANK_ID = os.getenv("OBP_BANK_ID", "")
+OBP_ACCOUNT_ID = os.getenv("OBP_ACCOUNT_ID", "")
+OBP_TO_BANK_ID = os.getenv("OBP_TO_BANK_ID", "")
+OBP_TO_ACCOUNT_ID = os.getenv("OBP_TO_ACCOUNT_ID", "")
 
 # HMAC secret used to sign spending mandates
 MANDATE_SECRET = os.getenv("MANDATE_SECRET", "dev-only-change-me")

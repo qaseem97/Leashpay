@@ -76,6 +76,46 @@ class OBPClient:
         return r.json()
 
 
+def obp_configured() -> bool:
+    return all([config.OBP_USERNAME, config.OBP_PASSWORD, config.OBP_CONSUMER_KEY,
+                config.OBP_BANK_ID, config.OBP_ACCOUNT_ID, config.OBP_TO_BANK_ID, config.OBP_TO_ACCOUNT_ID])
+
+
+def obp_pay(amount_eur: float, description: str) -> dict:
+    """Bank transfer through the OBP sandbox (open banking rail)."""
+    if not obp_configured():
+        return {"rail": "obp (not configured)", "id": "", "status": "skipped"}
+    try:
+        tr = OBPClient().pay(config.OBP_BANK_ID, config.OBP_ACCOUNT_ID, config.OBP_TO_BANK_ID,
+                             config.OBP_TO_ACCOUNT_ID, amount_eur, description)
+        return {"rail": "obp", "id": tr.get("id", ""), "status": tr.get("status", "submitted")}
+    except Exception as exc:
+        return {"rail": "obp", "id": "", "status": f"error: {str(exc)[:120]}"}
+
+
+def obp_status() -> dict:
+    """Connection check for the UI: login + number of accounts."""
+    if not (config.OBP_USERNAME and config.OBP_PASSWORD and config.OBP_CONSUMER_KEY):
+        return {"ok": False, "detail": "OBP credentials missing in .env"}
+    try:
+        c = OBPClient()
+        c.login()
+        accounts = c.my_accounts().get("accounts", [])
+        return {"ok": True, "detail": f"logged in, {len(accounts)} account(s)", "accounts": accounts}
+    except Exception as exc:
+        return {"ok": False, "detail": str(exc)[:150]}
+
+
+def pay(amount_eur: float, description: str, metadata: dict, rails: tuple[str, ...] = ("stripe",)) -> list[dict]:
+    """Execute an APPROVED payment on the chosen rails. Never called for blocked carts."""
+    out = []
+    if "stripe" in rails:
+        out.append(stripe_pay(amount_eur, description, metadata))
+    if "obp" in rails:
+        out.append(obp_pay(amount_eur, description))
+    return out
+
+
 if __name__ == "__main__":
     c = OBPClient()
     print("token ok:", bool(c.login()))

@@ -75,3 +75,11 @@ def test_audit_chain_detects_tamper(tmp_path):
     ok, bad = audit.verify_chain(db)
     assert not ok and bad == 2
     assert audit.receipt(1, db=db)["receipt_hash"]
+
+
+def test_rails_without_keys(monkeypatch):
+    import payments
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")
+    monkeypatch.setattr(config, "OBP_BANK_ID", "")
+    out = payments.pay(8.5, "t", {}, rails=("stripe", "obp"))
+    assert out[0]["status"] == "succeeded" and out[1]["status"] == "skipped"

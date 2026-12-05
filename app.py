@@ -62,6 +62,14 @@ with st.sidebar:
                 f"allowed {', '.join(m.allowed_categories)}\nexpires {m.expires_at[11:16]} UTC\n"
                 f"sig     {m.signature[:16]}...", language="text")
     st.divider()
+    st.header("🏦 Payment rails")
+    rail = st.radio("Pay approved carts via", ["Stripe", "Open Bank Project", "Stripe + OBP"], index=0)
+    ss.rails = {"Stripe": ("stripe",), "Open Bank Project": ("obp",), "Stripe + OBP": ("stripe", "obp")}[rail]
+    if st.button("Check OBP connection", width="stretch"):
+        import payments
+        stt = payments.obp_status()
+        (st.success if stt["ok"] else st.error)("OBP: " + stt["detail"])
+    st.divider()
     st.caption(f"Agent/intent model: {'Gemini ' + config.GEMINI_MODEL if llm.available() else 'heuristic (no GEMINI_API_KEY)'}")
     st.caption(f"Payments: {'Stripe test mode' if config.STRIPE_SECRET_KEY else 'Stripe simulated (no key)'}")
 
@@ -99,9 +107,9 @@ def decision_card(res: dict) -> None:
     if d.status == "BLOCK" and any(i["category"] == "gift_cards" for i in res["cart"]):
         st.markdown('<div class="lp-alert">🚨 Prompt-injection attack stopped: no payment was created.</div>',
                     unsafe_allow_html=True)
-    if res.get("payment"):
-        p = res["payment"]
-        st.info(f"💳 {p['rail']} · PaymentIntent `{p['id']}` · {p['status']}")
+    for p in res.get("payments") or []:
+        icon = "💳" if p["rail"].startswith("stripe") else "🏦"
+        st.info(f"{icon} {p['rail']} · `{p['id'] or '-'}` · {p['status']}")
 
 
 # ---------------------------------------------------------------- checkout tab
@@ -123,7 +131,7 @@ with tab_pay:
         attack = st.toggle("Simulate prompt-injection attack (malicious merchant listing)", value=ss.attack)
         if st.button("🤖 Send to agent", type="primary"):
             with st.spinner("Agent is shopping, LeashPay is checking..."):
-                ss.result = core.run(req, ss.mandate, attack_mode=attack)
+                ss.result = core.run(req, ss.mandate, attack_mode=attack, rails=ss.get("rails", ("stripe",)))
 
         res = ss.result
         if res:
