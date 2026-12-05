@@ -169,6 +169,120 @@ button[kind="secondary"]:hover {border-color: #4F46E5 !important; color: #4338CA
 .lp-login-hero p {color: #5B6B82; font-size: 1.02rem; margin: 0;}
 .lp-chips {display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 16px 0 6px 0;}
 .lp-chips span {font-size: .8rem; padding: 5px 11px; border-radius: 999px; border: 1px solid #E3E8EF; background: #FFFFFF; color: #334155;}
+/* ===== colour + effects layer ===== */
+.stApp {background:
+    radial-gradient(900px 500px at 0% 0%, rgba(99,102,241,.10), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(14,165,233,.10), transparent 60%),
+    radial-gradient(900px 600px at 50% 100%, rgba(168,85,247,.08), transparent 60%), #F6F8FB !important;}
+@keyframes lpFade {from {opacity: 0; transform: translateY(8px);} to {opacity: 1; transform: none;}}
+@keyframes lpShine {0% {background-position: 0% 50%;} 50% {background-position: 100% 50%;} 100% {background-position: 0% 50%;}}
+/* hero banner */
+.lp-head {position: relative; overflow: hidden; padding: 22px 26px; border-radius: 16px; margin: 6px 0 20px 0;
+    background: linear-gradient(120deg, #4F46E5, #7C3AED 45%, #0EA5E9) ; background-size: 200% 200%;
+    animation: lpShine 14s ease infinite, lpFade .5s ease-out both; box-shadow: 0 12px 32px rgba(79,70,229,.25);}
+.lp-head::after {content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(255,255,255,.18) 1px, transparent 1px); background-size: 18px 18px;
+    mask-image: linear-gradient(90deg, transparent 30%, #000); -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000);}
+.lp-head img {background: #fff; padding: 4px; width: 46px; height: 46px; box-shadow: 0 4px 14px rgba(0,0,0,.15); position: relative; z-index: 1;}
+.lp-head .t {color: #FFFFFF !important; font-size: 1.6rem; position: relative; z-index: 1;}
+.lp-head .s {color: rgba(255,255,255,.85) !important; position: relative; z-index: 1;}
+.lp-env {position: relative; z-index: 1; background: rgba(255,255,255,.16) !important; color: #FFFFFF !important;
+    border: 1px solid rgba(255,255,255,.35) !important; backdrop-filter: blur(4px);}
+/* metric cards: one colour each */
+[data-testid="stMetric"] {position: relative; overflow: hidden; transition: transform .18s ease, box-shadow .18s ease; animation: lpFade .5s ease-out both;}
+[data-testid="stMetric"]:hover {transform: translateY(-3px); box-shadow: 0 10px 24px rgba(16,24,40,.10);}
+[data-testid="stMetric"]::before {content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #4F46E5;}
+[data-testid="stColumn"]:nth-child(1) [data-testid="stMetric"]::before {background: linear-gradient(#F43F5E, #E11D48);}
+[data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"]::before {background: linear-gradient(#22C55E, #16A34A);}
+[data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"]::before {background: linear-gradient(#F59E0B, #D97706);}
+[data-testid="stColumn"]:nth-child(4) [data-testid="stMetric"]::before {background: linear-gradient(#6366F1, #8B5CF6);}
+[data-testid="stColumn"]:nth-child(1) [data-testid="stMetricValue"] {color: #BE123C;}
+[data-testid="stColumn"]:nth-child(2) [data-testid="stMetricValue"] {color: #15803D;}
+[data-testid="stColumn"]:nth-child(3) [data-testid="stMetricValue"] {color: #B45309;}
+[data-testid="stColumn"]:nth-child(4) [data-testid="stMetricValue"] {color: #4338CA;}
+/* overview step cards */
+.lp-ov-card {transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; animation: lpFade .5s ease-out both;}
+.lp-ov-card:hover {transform: translateY(-4px); box-shadow: 0 14px 30px rgba(79,70,229,.14); border-color: #A5B4FC;}
+.lp-ov-card:nth-child(2) {animation-delay: .06s;} .lp-ov-card:nth-child(3) {animation-delay: .12s;} .lp-ov-card:nth-child(4) {animation-delay: .18s;}
+.lp-ov-card .n {color: #FFFFFF !important; width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 6px 14px rgba(79,70,229,.25);}
+.lp-ov-card:nth-child(1) .n {background: linear-gradient(135deg, #6366F1, #4F46E5) !important;}
+.lp-ov-card:nth-child(2) .n {background: linear-gradient(135deg, #0EA5E9, #0284C7) !important;}
+.lp-ov-card:nth-child(3) .n {background: linear-gradient(135deg, #F59E0B, #D97706) !important;}
+.lp-ov-card:nth-child(4) .n {background: linear-gradient(135deg, #22C55E, #16A34A) !important;}
+/* buttons */
+button[kind="primary"], button[kind="primaryFormSubmit"] {background: linear-gradient(135deg, #6366F1, #4F46E5 55%, #7C3AED) !important;
+    border: none !important; box-shadow: 0 6px 16px rgba(79,70,229,.30); transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;}
+button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {transform: translateY(-1px); box-shadow: 0 10px 24px rgba(79,70,229,.38); filter: brightness(1.05);}
+button[kind="secondary"] {transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;}
+button[kind="secondary"]:hover {transform: translateY(-1px); box-shadow: 0 6px 16px rgba(16,24,40,.08);}
+[data-testid="stPageLink"] a {transition: transform .15s ease, box-shadow .2s ease;}
+[data-testid="stPageLink"] a:hover {transform: translateY(-1px); box-shadow: 0 6px 16px rgba(79,70,229,.12);}
+/* page title */
+.lp-page-title {animation: lpFade .45s ease-out both;}
+.lp-page-title .kicker {background: linear-gradient(90deg, #4F46E5, #0EA5E9); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
+/* decision cards: tinted */
+.lp-card {animation: lpFade .45s ease-out both; transition: box-shadow .2s ease;}
+.lp-card:hover {box-shadow: 0 12px 28px rgba(16,24,40,.08);}
+.lp-approve {background: linear-gradient(90deg, #ECFDF5 0%, #FFFFFF 62%) !important;}
+.lp-ask {background: linear-gradient(90deg, #FFFBEB 0%, #FFFFFF 62%) !important;}
+.lp-block {background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 62%) !important;}
+.lp-step {transition: transform .15s ease; animation: lpFade .4s ease-out both;}
+.lp-step:hover {transform: translateY(-2px);}
+/* sidebar */
+.lp-side-card {transition: border-color .2s ease, box-shadow .2s ease;}
+.lp-side-card:hover {border-color: #C7D2FE; box-shadow: 0 6px 16px rgba(79,70,229,.08);}
+.lp-side-card.ok {background: linear-gradient(90deg, #F0FDF4, #FFFFFF) !important;}
+/* login */
+.lp-login-hero img {box-shadow: 0 12px 30px rgba(79,70,229,.35); animation: lpFade .5s ease-out both;}
+.lp-login-hero h1 {background: linear-gradient(90deg, #4F46E5, #7C3AED, #0EA5E9); -webkit-background-clip: text; background-clip: text; color: transparent !important;}
+.lp-chips span {transition: border-color .2s ease, color .2s ease;}
+.lp-chips span:hover {border-color: #A5B4FC; color: #4338CA;}
+@media (prefers-reduced-motion: reduce) {* {animation: none !important; transition: none !important;}}
+/* ===== motion layer ===== */
+@keyframes lpPop {0% {opacity: 0; transform: translateY(14px) scale(.96);} 60% {opacity: 1; transform: translateY(-2px) scale(1.01);} 100% {transform: none;}}
+@keyframes lpSweep {0% {transform: translateX(-120%) skewX(-20deg);} 60%, 100% {transform: translateX(260%) skewX(-20deg);}}
+@keyframes lpSlideIn {from {opacity: 0; transform: translateX(-18px);} to {opacity: 1; transform: none;}}
+@keyframes lpStep {from {opacity: 0; transform: translateX(-10px) scale(.9);} to {opacity: 1; transform: none;}}
+@keyframes lpNeedle {from {transform: rotate(-90deg);}}
+@keyframes lpShake {0%, 100% {transform: translateX(0);} 20%, 60% {transform: translateX(-6px);} 40%, 80% {transform: translateX(6px);}}
+@keyframes lpPulseRed {0% {box-shadow: 0 0 0 0 rgba(220,38,38,.35);} 100% {box-shadow: 0 0 0 18px rgba(220,38,38,0);}}
+@keyframes lpPulseGreen {0% {box-shadow: 0 0 0 0 rgba(22,163,74,.30);} 100% {box-shadow: 0 0 0 16px rgba(22,163,74,0);}}
+@keyframes lpPulseAmber {0%, 100% {box-shadow: 0 0 0 0 rgba(217,119,6,.28);} 50% {box-shadow: 0 0 0 10px rgba(217,119,6,0);}}
+@keyframes lpFloat {0%, 100% {transform: translateY(0);} 50% {transform: translateY(-6px);}}
+@keyframes lpDrop {from {opacity: 0; transform: translateY(-14px);} to {opacity: 1; transform: none;}}
+/* hero: light sweep */
+.lp-head::before {content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 28%; pointer-events: none; z-index: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); animation: lpSweep 5.5s ease-in-out 0.6s infinite;}
+/* metrics pop in one after another */
+[data-testid="stMetric"] {animation: lpPop .55s cubic-bezier(.2,.8,.2,1) both;}
+[data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"] {animation-delay: .08s;}
+[data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"] {animation-delay: .16s;}
+[data-testid="stColumn"]:nth-child(4) [data-testid="stMetric"] {animation-delay: .24s;}
+.lp-ov-card {animation: lpPop .55s cubic-bezier(.2,.8,.2,1) both;}
+/* decision pipeline reveals step by step */
+.lp-steps > * {animation: lpStep .38s ease-out both;}
+.lp-steps > :nth-child(2) {animation-delay: .15s;} .lp-steps > :nth-child(3) {animation-delay: .30s;}
+.lp-steps > :nth-child(4) {animation-delay: .45s;} .lp-steps > :nth-child(5) {animation-delay: .60s;}
+.lp-steps > :nth-child(6) {animation-delay: .75s;} .lp-steps > :nth-child(7) {animation-delay: .90s;}
+/* decision cards */
+.lp-card {animation: lpSlideIn .5s ease-out 1s both;}
+.lp-approve {animation: lpSlideIn .5s ease-out 1s both, lpPulseGreen 1.1s ease-out 1.5s 2;}
+.lp-ask {animation: lpSlideIn .5s ease-out 1s both, lpPulseAmber 1.8s ease-in-out 1.5s 3;}
+.lp-block {animation: lpSlideIn .5s ease-out 1s both, lpPulseRed 1s ease-out 1.5s 3;}
+.lp-gauge-needle {animation: lpNeedle 1.1s cubic-bezier(.2,.9,.25,1.15) 1.2s both;}
+.lp-alert {display: inline-block; animation: lpShake .5s ease-in-out 1.6s 2;}
+/* hash chain */
+.lp-block-box {animation: lpDrop .4s ease-out both;}
+.lp-chain > :nth-child(3) {animation-delay: .1s;} .lp-chain > :nth-child(5) {animation-delay: .2s;}
+.lp-chain > :nth-child(7) {animation-delay: .3s;} .lp-chain > :nth-child(9) {animation-delay: .4s;}
+.lp-chain > :nth-child(11) {animation-delay: .5s;} .lp-chain > :nth-child(13) {animation-delay: .6s;}
+.lp-block-bad {animation: lpDrop .4s ease-out both, lpShake .45s ease-in-out .6s 2, lpPulseRed 1s ease-out .6s 3;}
+/* buttons + login */
+button[kind="primary"]:active {transform: scale(.97);}
+.lp-login-hero img {animation: lpFade .5s ease-out both, lpFloat 4s ease-in-out .6s infinite;}
+.lp-chips span {animation: lpPop .5s ease-out both;}
+.lp-chips span:nth-child(2) {animation-delay: .08s;} .lp-chips span:nth-child(3) {animation-delay: .16s;} .lp-chips span:nth-child(4) {animation-delay: .24s;}
+@media (prefers-reduced-motion: reduce) {* {animation: none !important; transition: none !important;}}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
