@@ -8,6 +8,8 @@ import pytest
 
 import audit
 import config
+import core
+import llm
 from agent import propose_cart
 from intent import check_intent
 from mandate import create_mandate
@@ -348,3 +350,22 @@ def test_refund_flow(tmp_path, monkeypatch):
     assert audit.verify_chain() == (True, None)
     with pytest.raises(ValueError):
         core.refund_entry(res["entry"]["id"])
+
+
+# ---------------------------------------------------------------- bigger shop: typos, several items, no match
+def test_typo_and_several_items(monkeypatch):
+    monkeypatch.setattr(llm, "available", lambda: False)
+    names = lambda r: [(c["name"], c["quantity"]) for c in propose_cart(r)["cart"]]
+    assert names("Order a burgur under 20 euro")[0][0].endswith("Burger")
+    assert names("2 cheese burgers, fries and a coke") == [
+        ("Classic Cheeseburger", 2), ("French Fries", 1), ("Coca-Cola 1.5L", 1)]
+    assert names("Order pizza and drinks for 4 people") == [("Margherita Pizza", 4), ("Coca-Cola 1.5L", 2)]
+
+
+def test_nothing_in_shop_is_not_logged_or_paid(monkeypatch, tmp_path):
+    monkeypatch.setattr(llm, "available", lambda: False)
+    monkeypatch.setattr(config, "AUDIT_DB", str(tmp_path / "a.db"))
+    m = create_mandate(SECRET, 50, 20, ["food"], [], 60)
+    res = core.run("Order a unicorn", m)
+    assert res["no_match"] and res["decision"] is None and res["entry"] is None
+    assert audit.list_entries() == []

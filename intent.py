@@ -22,12 +22,24 @@ SYSTEM = (
 _STOP = {"order", "please", "under", "with", "from", "some", "for", "and", "the", "buy", "get", "me", "eur", "euro"}
 
 
+# LeashPay's own synonym list (not merchant text): what a word in the request may mean in a cart.
+_SYNONYMS = {"coke": "cola", "chip": "fries", "chips": "fries", "drink": "cola water juice sprite soda beer wine",
+             "soda": "cola sprite", "hamburger": "burger", "fries": "fries", "coffee": "cappuccino espresso coffee",
+             "dessert": "tiramisu gelato cake", "icecream": "gelato", "noodle": "pad thai ramen",
+             "curry": "masala chicken", "dahi": "yogurt", "milk": "milk", "beer": "beer", "wine": "wine prosecco"}
+
+
 def _heuristic(request: str, items: list[dict]) -> dict:
-    words = {w.rstrip("s") for w in re.findall(r"[a-z]+", request.lower()) if len(w) > 2 and w not in _STOP}
+    from catalog import _hit, _words
+
+    words = set(_words(request))
+    for w in list(words):
+        words |= set(_SYNONYMS.get(w, _SYNONYMS.get(w.rstrip("s"), "")).split())
     suspicious, matched = [], 0
     for it in items:
-        text = f"{it['name']} {it['category']}".lower()
-        if any(w in text for w in words) or (it["category"] in ("food",) and words & {"dinner", "lunch", "drink", "dessert"}):
+        text = f"{it['name']} {it['category'].replace('_', ' ')}".lower()
+        if any(_hit(w, text, _words(text)) for w in words) or (
+                it["category"] in ("food",) and words & {"dinner", "lunch", "drink", "dessert", "meal", "food"}):
             matched += it["quantity"]
         else:
             suspicious.append(it["name"])

@@ -564,6 +564,14 @@ with tab_pay:
                 ss.result = core.run(req, ss.mandate, attack_mode=attack, rails=ss.get("rails", ("stripe",)))
 
         res = ss.result
+        if res and res.get("no_match"):
+            import catalog
+            cats = ", ".join(c.replace("_", " ") for c in ss.mandate.allowed_categories)
+            st.warning(f"🔎 The agent found nothing in the shop for **“{res['request']}”**. "
+                       "Nothing was bought and nothing was charged.")
+            examples = [p["name"] for p in catalog.PRODUCTS if p["category"] in ss.mandate.allowed_categories][:12]
+            st.caption(f"Your mandate allows: {cats}. The shop has for example: " + ", ".join(examples) + " …")
+            res = None
         if res:
             st.markdown(f'<span class="lp-badge">🤖 Agent · {ss.mandate.agent_id}</span>'
                         f'<span class="lp-badge">mandate {ss.mandate.mandate_id}</span>'

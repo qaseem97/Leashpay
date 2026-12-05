@@ -13,6 +13,10 @@ from policy import APPROVE, ASK_USER, BLOCK, apply_funds_check, apply_intent, ca
 def run(request: str, mandate: Mandate, attack_mode: bool = False, rails: tuple = ("stripe",)) -> dict:
     proposal = propose_cart(request, attack_mode=attack_mode)
     cart = proposal["cart"]
+    if not cart:  # nothing in the shop matches: no decision, no payment, nothing to log
+        return {"request": request, "cart": [], "total": 0.0, "agent_mode": proposal["mode"],
+                "agent_notes": proposal["notes"], "decision": None, "payment": None, "payments": [],
+                "entry": None, "rails": tuple(rails), "bank_checks": [], "no_match": True}
     decision = evaluate(cart, mandate, config.MANDATE_SECRET, audit.recent_payments(mandate.mandate_id))
     decision = apply_intent(decision, check_intent(request, cart))
     bank_checks = []
