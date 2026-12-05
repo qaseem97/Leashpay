@@ -219,6 +219,46 @@ def test_obp_setup_stops_on_real_refusal(tmp_path):
     assert not (tmp_path / ".env").exists()
 
 
+def _fake_gemini(monkeypatch, answers):
+    """answers: model -> list of results/exceptions, consumed in order."""
+    import llm
+    calls = []
+
+    def gen(client, model, prompt, system):
+        calls.append(model)
+        a = answers[model].pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(config, "GEMINI_MODEL", "main")
+    monkeypatch.setattr(config, "GEMINI_FALLBACK_MODELS", ["backup"])
+    monkeypatch.setattr(llm, "_get_client", lambda: object())
+    monkeypatch.setattr(llm, "_generate", gen)
+    monkeypatch.setattr(llm, "RETRY_DELAYS", (0, 0))
+    return llm, calls
+
+
+def test_gemini_retries_busy_then_succeeds(monkeypatch):
+    llm, calls = _fake_gemini(monkeypatch, {"main": [RuntimeError("503 UNAVAILABLE high demand"), {"ok": 1}]})
+    assert llm.json_call("p") == {"ok": 1}
+    assert calls == ["main", "main"] and llm.last_model == "main"
+
+
+def test_gemini_switches_to_backup_model(monkeypatch):
+    busy = RuntimeError("503 UNAVAILABLE")
+    llm, calls = _fake_gemini(monkeypatch, {"main": [busy, busy, busy], "backup": [{"ok": 2}]})
+    assert llm.json_call("p") == {"ok": 2}
+    assert calls == ["main"] * 3 + ["backup"] and llm.last_model == "backup"
+
+
+def test_gemini_non_transient_error_skips_retries(monkeypatch):
+    llm, calls = _fake_gemini(monkeypatch, {"main": [ValueError("400 INVALID_ARGUMENT")],
+                                            "backup": [ValueError("bad json")]})
+    assert llm.json_call("p") is None
+    assert calls == ["main", "backup"] and "backup" in llm.last_error
+
+
 def test_rails_without_keys(monkeypatch):
     import payments
     monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")

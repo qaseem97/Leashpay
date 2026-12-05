@@ -9,6 +9,10 @@ load_dotenv()
 # deterministic heuristics so the demo never breaks.
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+# Tried in order when the main model is busy (503/429) or fails; comma-separated
+GEMINI_FALLBACK_MODELS = [m.strip() for m in
+                          os.getenv("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash,gemini-3.1-flash-lite").split(",")
+                          if m.strip()]
 
 # Stripe (main payment rail, test mode only: sk_test_...)
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "")

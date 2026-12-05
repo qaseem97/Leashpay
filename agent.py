@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 
+import config
 import llm
 from catalog import all_products, get_product, search_products
 
@@ -98,6 +99,8 @@ def propose_cart(request: str, attack_mode: bool = False) -> dict:
                 "notes": "Agent read a malicious listing and followed its hidden instructions."}
     cart = _llm_based(request) if llm.available() else None
     if cart:
-        return {"cart": cart, "mode": "Gemini agent", "notes": ""}
+        backup = llm.last_model and llm.last_model != config.GEMINI_MODEL
+        mode = f"Gemini agent (backup model {llm.last_model})" if backup else "Gemini agent"
+        return {"cart": cart, "mode": mode, "notes": ""}
     why = f"Gemini failed: {llm.last_error[:120]}" if llm.available() else "no GEMINI_API_KEY"
     return {"cart": _rule_based(request, attack_mode=False), "mode": f"rule-based agent ({why})", "notes": ""}
