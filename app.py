@@ -14,9 +14,10 @@ import llm
 from mandate import create_mandate
 
 st.set_page_config(page_title="LeashPay", page_icon="assets/logo_mark.svg", layout="wide")
-LOGO_MARK = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjhEOThGIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRTM5QjFCIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMzIgMTEgTDQ5IDE3LjUgVjMxIEM0OSA0MS41IDQxLjUgNDkgMzIgNTMgQzIyLjUgNDkgMTUgNDEuNSAxNSAzMSBWMTcuNSBaIiBmaWxsPSJub25lIiBzdHJva2U9IiMwRTE0MjQiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yNiAzMSBhNi41IDYuNSAwIDEgMSA2LjUgNi41IFY0NSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMEUxNDI0IiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjMyLjUiIGN5PSI0NS41IiByPSIyLjYiIGZpbGw9IiMwRTE0MjQiLz48L3N2Zz4K"
-HERO = (f'<div class="lp-hero"><h1><img class="lp-mark" src="{LOGO_MARK}" alt="">LeashPay</h1>'
-        '<p>Your AI agent can shop. It can\'t go rogue.</p></div>')
+LOGO_MARK = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiM0RjQ2RTUiLz48cGF0aCBkPSJNMjIgMTYgVjQwIGE4IDggMCAwIDAgOCA4IEg0NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjYuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iNDQiIGN5PSIyMiIgcj0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjUiLz48L3N2Zz4K"
+HERO = (f'<div class="lp-head"><img src="{LOGO_MARK}" alt="LeashPay logo">'
+        '<div><div class="t">LeashPay</div><div class="s">Spend controls for AI agents that pay</div></div>'
+        '<span class="lp-env">Test mode</span></div>')
 try:
     st.logo("assets/logo.svg", size="large", icon_image="assets/logo_mark.svg")
 except Exception:  # older Streamlit
@@ -24,7 +25,7 @@ except Exception:  # older Streamlit
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 /* Hash-chain visual */
 .lp-chain {display:flex; align-items:center; gap:8px; overflow-x:auto; padding:12px 4px; margin:8px 0 14px 0;}
 .lp-chain-more {font-size:.82rem; color:#64748b; white-space:nowrap; padding:0 6px; font-weight:600;}
@@ -94,79 +95,86 @@ CSS = """
 .lp-intent-fill {height:100%; border-radius:999px;}
           
 .lp-hero h1 .lp-mark {height: 46px; width: 46px; vertical-align: -7px; margin-right: 14px; border-radius: 12px;}
-[data-testid="stSidebar"] {background: rgba(148,163,184,.06) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-right: 1px solid rgba(148,163,184,.16);}
-/* ---- dashboard polish: glass cards over the animated background ---- */
-.block-container {padding-top: 1.2rem; max-width: 1240px;}
-.lp-hero h1 {font-size: 2.6rem; font-weight: 800; letter-spacing: -1px;
-             background: linear-gradient(90deg, #F2B544 0%, #F6D38B 40%, #A5B4FC 100%);
-             -webkit-background-clip: text; background-clip: text; color: transparent;}
-[data-testid="stMetric"] {background: rgba(148,163,184,.07); border: 1px solid rgba(148,163,184,.20);
-             border-radius: 16px; padding: 14px 18px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);}
-[data-testid="stMetricValue"] {font-weight: 700;}
+/* ===== professional light theme (fintech dashboard) ===== */
+html, body, .stApp, [data-testid="stMarkdownContainer"], button, input, textarea, select, h1, h2, h3, h4 {font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif !important;}
+.stApp {background: #F6F8FB;}
+.block-container {padding-top: 1.4rem; max-width: 1240px;}
+[data-testid="stSidebar"] {background: #FFFFFF !important; border-right: 1px solid #E3E8EF;}
+[data-testid="stHeader"] {background: rgba(246,248,251,.85);}
+.lp-head {display: flex; align-items: center; gap: 14px; margin: 4px 0 18px 0;}
+.lp-head img {width: 40px; height: 40px; border-radius: 10px;}
+.lp-head .t {font-size: 1.45rem; font-weight: 700; color: #0A2540; letter-spacing: -0.4px; line-height: 1.1;}
+.lp-head .s {font-size: .9rem; color: #5B6B82;}
+.lp-env {margin-left: auto; font-size: .74rem; font-weight: 600; color: #4338CA; background: #EEF2FF;
+    border: 1px solid #C7D2FE; border-radius: 999px; padding: 4px 10px;}
+[data-testid="stMetric"] {background: #FFFFFF; border: 1px solid #E3E8EF; border-radius: 12px; padding: 14px 18px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.05);}
+[data-testid="stMetricLabel"] p {color: #5B6B82 !important; font-size: .8rem !important; font-weight: 600 !important;
+    text-transform: uppercase; letter-spacing: .5px;}
+[data-testid="stMetricValue"] {color: #0A2540; font-weight: 700; font-size: 1.75rem;}
 div[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] details, [data-testid="stForm"] {
-             background: rgba(148,163,184,.06); border-color: rgba(148,163,184,.22) !important;
-             border-radius: 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);}
-.lp-page-title {margin: 6px 0 14px 0;}
-.lp-page-title .kicker {font-size: .75rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #F2B544;}
-.lp-page-title h2 {margin: 2px 0 4px 0; padding: 0; font-size: 1.9rem;}
-.lp-page-title p {color: #9aa4b2; margin: 0;}
-.lp-side-user {font-size: 1rem; margin: 4px 0 12px 0;}
-.lp-side-card {border-radius: 14px; padding: 12px 14px; margin: 0 0 10px 0; border: 1px solid rgba(148,163,184,.25);
-             background: rgba(148,163,184,.08);}
-.lp-side-card.ok {border-color: rgba(34,197,94,.55); background: rgba(34,197,94,.10);}
-.lp-side-card .t {font-weight: 700; font-size: .92rem;}
-.lp-side-card .v {font-size: .9rem; margin-top: 2px;}
-.lp-side-card .s {font-size: .8rem; color: #9aa4b2; margin-top: 2px;}
-.lp-ov {display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0 16px 0;}
-.lp-ov-card {border-radius: 18px; padding: 18px 18px 16px; border: 1px solid rgba(148,163,184,.22);
-             background: rgba(148,163,184,.07); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-             transition: transform .2s ease, border-color .2s ease;}
-.lp-ov-card:hover {transform: translateY(-4px); border-color: #F2B544;}
-.lp-ov-card .n {width: 34px; height: 34px; border-radius: 10px; background: rgba(242,181,68,.16); color: #F2B544;
-             display: flex; align-items: center; justify-content: center; font-weight: 800; margin-bottom: 10px;}
-.lp-ov-card h4 {margin: 0 0 6px 0; padding: 0; font-size: 1.05rem;}
-.lp-ov-card p {margin: 0; font-size: .88rem; color: #9aa4b2; line-height: 1.45;}
+    background: #FFFFFF; border: 1px solid #E3E8EF !important; border-radius: 12px; box-shadow: 0 1px 2px rgba(16,24,40,.05);}
+.stButton button, .stFormSubmitButton button, .stDownloadButton button {border-radius: 8px !important; font-weight: 600 !important;}
+button[kind="primary"], button[kind="primaryFormSubmit"] {background: #4F46E5 !important; border: 1px solid #4F46E5 !important; color: #FFFFFF !important;}
+button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {background: #4338CA !important; border-color: #4338CA !important;}
+button[kind="secondary"], button[kind="secondaryFormSubmit"] {background: #FFFFFF !important; border: 1px solid #D0D7E2 !important; color: #0A2540 !important;}
+button[kind="secondary"]:hover {border-color: #4F46E5 !important; color: #4338CA !important;}
+[data-testid="stPageLink"] a {border: 1px solid #E3E8EF; border-radius: 8px; padding: 8px 12px; background: #FFFFFF;}
+[data-testid="stPageLink"] a:hover {border-color: #4F46E5; background: #F5F7FF;}
+.lp-page-title {margin: 4px 0 16px 0;}
+.lp-page-title .kicker {font-size: .72rem; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #4F46E5;}
+.lp-page-title h2 {margin: 2px 0 4px 0; padding: 0; font-size: 1.6rem; font-weight: 700; color: #0A2540;}
+.lp-page-title p {color: #5B6B82; margin: 0;}
+.lp-side-user {font-size: .95rem; margin: 2px 0 14px 0; color: #0A2540;}
+.lp-side-card {border-radius: 10px; padding: 11px 13px; margin: 0 0 10px 0; border: 1px solid #E3E8EF; background: #FFFFFF;}
+.lp-side-card.ok {border-left: 3px solid #16A34A;}
+.lp-side-card .t {font-weight: 600; font-size: .78rem; color: #5B6B82; text-transform: uppercase; letter-spacing: .5px;}
+.lp-side-card .v {font-size: .95rem; font-weight: 600; color: #0A2540; margin-top: 3px;}
+.lp-side-card .s {font-size: .8rem; color: #5B6B82; margin-top: 2px;}
+.lp-ov {display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 4px 0 18px 0;}
+.lp-ov-card {border-radius: 12px; padding: 18px; border: 1px solid #E3E8EF; background: #FFFFFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);}
+.lp-ov-card:hover {border-color: #C7D2FE;}
+.lp-ov-card .n {width: 28px; height: 28px; border-radius: 8px; background: #EEF2FF; color: #4F46E5;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; margin-bottom: 12px;}
+.lp-ov-card h4 {margin: 0 0 6px 0; padding: 0; font-size: 1rem; font-weight: 700; color: #0A2540;}
+.lp-ov-card p {margin: 0; font-size: .86rem; color: #5B6B82; line-height: 1.5;}
 @media (max-width: 900px) {.lp-ov {grid-template-columns: repeat(2, 1fr);}}
-/* ---- brand layer: type, amber primary, motion ---- */
-html, body, .stApp, [data-testid="stMarkdownContainer"], button, input, textarea, select {font-family: 'Inter', 'Source Sans Pro', sans-serif;}
-h1, h2, h3, h4, .lp-hero h1, .lp-page-title h2, [data-testid="stMetricValue"], .lp-ov-card h4 {font-family: 'Space Grotesk', 'Inter', sans-serif !important; letter-spacing: -0.4px;}
-.stButton button, .stFormSubmitButton button, .stDownloadButton button, [data-testid="stPageLink"] a {
-    border-radius: 12px !important; transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease;}
-.stButton button:hover, .stFormSubmitButton button:hover, .stDownloadButton button:hover {
-    transform: translateY(-1px); border-color: #F2B544 !important; box-shadow: 0 6px 24px rgba(242,181,68,.18);}
-button[kind="primary"], button[kind="primaryFormSubmit"] {
-    background: linear-gradient(135deg, #F8D98F 0%, #F2B544 45%, #E39B1B 100%) !important;
-    color: #0E1424 !important; border: none !important; font-weight: 700 !important;
-    box-shadow: 0 6px 22px rgba(242,181,68,.28);}
-button[kind="primary"] p, button[kind="primaryFormSubmit"] p {color: #0E1424 !important; font-weight: 700;}
-button[kind="secondary"] {background: rgba(148,163,184,.08) !important; border: 1px solid rgba(148,163,184,.28) !important;}
-[data-testid="stPageLink"] a {padding: 8px 12px; background: rgba(148,163,184,.06); border: 1px solid rgba(148,163,184,.20);}
-[data-testid="stPageLink"] a:hover {border-color: #F2B544; background: rgba(242,181,68,.10);}
-[data-testid="stMetric"] {position: relative; overflow: hidden;}
-[data-testid="stMetric"]::before {content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px;
-    background: linear-gradient(90deg, #F2B544, rgba(165,180,252,.8)); opacity: .85;}
-.stTextInput input, .stNumberInput input, [data-baseweb="select"] > div {border-radius: 10px !important;}
-.lp-gauge-cut {background: #10162a !important;}
-.lp-card {backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);}
-.lp-step {background: rgba(20,28,49,.85); backdrop-filter: blur(6px);}
-@keyframes lpUp {from {opacity: 0; transform: translateY(10px);} to {opacity: 1; transform: none;}}
-.lp-ov-card, [data-testid="stMetric"], .lp-card, .lp-page-title, .lp-steps {animation: lpUp .45s ease-out both;}
-.lp-ov-card:nth-child(2) {animation-delay: .06s;} .lp-ov-card:nth-child(3) {animation-delay: .12s;} .lp-ov-card:nth-child(4) {animation-delay: .18s;}
+/* decision pipeline + cards */
+.lp-step {background: #FFFFFF !important; border: 1px solid #E3E8EF !important; color: #0A2540 !important; border-radius: 8px; font-size: .9rem;}
+.lp-step.ok {background: #F0FDF4 !important; border-color: #86EFAC !important; color: #166534 !important;}
+.lp-step.warn {background: #FFFBEB !important; border-color: #FCD34D !important; color: #92400E !important;}
+.lp-step.bad {background: #FEF2F2 !important; border-color: #FCA5A5 !important; color: #991B1B !important;}
+.lp-arrow {color: #94A3B8 !important;}
+.lp-card {background: #FFFFFF !important; border: 1px solid #E3E8EF !important; border-left-width: 5px !important;
+    border-radius: 12px; box-shadow: 0 1px 2px rgba(16,24,40,.05); color: #0A2540;}
+.lp-card h3 {color: #0A2540;}
+.lp-approve {border-left-color: #16A34A !important;}
+.lp-ask {border-left-color: #D97706 !important;}
+.lp-block {border-left-color: #DC2626 !important;}
+.lp-gauge-cut {background: #FFFFFF !important;}
+.lp-badge {border-color: #C7D2FE !important; color: #4338CA !important; background: #EEF2FF !important;}
+.lp-badge.human {border-color: #E9D5FF !important; color: #7E22CE !important; background: #FAF5FF !important;}
+.lp-alert {color: #B91C1C !important;}
+.lp-small, .lp-hero p {color: #5B6B82 !important;}
+.lp-evil {background: #FEF2F2 !important; color: #991B1B !important; border-left-color: #DC2626 !important;}
+.lp-block-ok {background: #F0FDF4 !important; border-color: #16A34A !important; color: #166534 !important;}
+.lp-block-bad {background: #FEF2F2 !important; border-color: #DC2626 !important; color: #991B1B !important;}
+.lp-block-broken {background: #FFFBEB !important; border-color: #D97706 !important; color: #92400E !important;}
+.lp-chain-more {color: #5B6B82 !important;}
+[data-testid="stHeaderActionElements"], .lp-ov-card h4 a {display: none !important;}
 /* login */
-.lp-login-hero {text-align: center; margin: 4vh 0 18px 0;}
-.lp-login-hero img {width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 12px 40px rgba(242,181,68,.35);}
-.lp-login-hero h1 {font-size: 3rem; margin: 14px 0 4px 0; padding: 0;
-    background: linear-gradient(90deg, #F2B544 0%, #F6D38B 40%, #A5B4FC 100%); -webkit-background-clip: text; background-clip: text; color: transparent;}
-.lp-login-hero p {color: #A9B4C9; font-size: 1.1rem; margin: 0;}
-.lp-chips {display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 6px 0;}
-.lp-chips span {font-size: .82rem; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(148,163,184,.28);
-    background: rgba(148,163,184,.07); color: #CBD5E1;}
+.lp-login-hero {text-align: center; margin: 6vh 0 18px 0;}
+.lp-login-hero img {width: 56px; height: 56px; border-radius: 14px;}
+.lp-login-hero h1 {font-size: 2.1rem; font-weight: 700; margin: 12px 0 4px 0; padding: 0; color: #0A2540; letter-spacing: -0.6px;}
+.lp-login-hero p {color: #5B6B82; font-size: 1.02rem; margin: 0;}
+.lp-chips {display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 16px 0 6px 0;}
+.lp-chips span {font-size: .8rem; padding: 5px 11px; border-radius: 999px; border: 1px solid #E3E8EF; background: #FFFFFF; color: #334155;}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
 
 import bgfx
-bgfx.render(st.session_state.get("bgfx", True))
+bgfx.render(False)  # no animated background in the professional theme
 
 # ---------------------------------------------------------------- phone approval view (?approve=<id>)
 _aid = st.query_params.get("approve")
@@ -190,10 +198,10 @@ if _aid:
         st.markdown('<div class="lp-card lp-ask"><b>Why LeashPay is asking</b><ul>'
                     + "".join(f"<li>{r}</li>" for r in ap["reasons"]) + "</ul></div>", unsafe_allow_html=True)
         c_ok, c_no = st.columns(2)
-        if c_ok.button("✅ Approve", type="primary", width="stretch"):
+        if c_ok.button("Approve", type="primary", width="stretch"):
             approvals.decide(_aid, True)
             st.rerun()
-        if c_no.button("❌ Reject", width="stretch"):
+        if c_no.button("Reject", width="stretch"):
             approvals.decide(_aid, False)
             st.rerun()
     st.stop()
@@ -210,12 +218,12 @@ if not ss.user:
     import users
 
     st.markdown(f'''<div class="lp-login-hero"><img src="{LOGO_MARK}" alt="LeashPay logo"><h1>LeashPay</h1>
-<p>Guardrails for AI agents that pay.</p>
-<div class="lp-chips"><span>🔏 Signed mandates</span><span>🛡️ Prompt-injection defence</span><span>📱 Phone approval</span><span>⛓️ Tamper-proof audit</span></div></div>''',
+<p>Spend controls for AI agents that pay.</p>
+<div class="lp-chips"><span>Signed mandates</span><span>Prompt-injection defence</span><span>Phone approval</span><span>Tamper-proof audit</span></div></div>''',
                 unsafe_allow_html=True)
     _, mid, _ = st.columns([1, 1.4, 1])
     with mid:
-        t_login, t_signup = st.tabs(["🔑 Log in", "✨ Sign up"])
+        t_login, t_signup = st.tabs(["Log in", "Sign up"])
         with t_login:
             with st.form("login"):
                 u = st.text_input("Username")
@@ -461,20 +469,19 @@ if ss.get("rail_widget") in RAIL_TUPLES:  # radio on the Mandate page changed it
 ss.rails = RAIL_TUPLES[ss.rail_choice]
 
 with st.sidebar:
-    st.markdown(f'<div class="lp-side-user">👤 <b>{ss.user["display_name"]}</b>'
+    st.markdown(f'<div class="lp-side-user"><b>{ss.user["display_name"]}</b>'
                 f'<span class="lp-small"> · {ss.user["user_id"]}</span></div>', unsafe_allow_html=True)
     if ss.mandate:
         _m = ss.mandate
-        st.markdown(f'<div class="lp-side-card ok"><div class="t">✅ Mandate active</div>'
+        st.markdown(f'<div class="lp-side-card ok"><div class="t">Mandate · active</div>'
                     f'<div class="v">€{_m.max_total_eur:.0f} budget · €{_m.max_per_item_eur:.0f} per item</div>'
                     f'<div class="s">{", ".join(_m.allowed_categories)} · until {_m.expires_at[11:16]} UTC</div></div>',
                     unsafe_allow_html=True)
     else:
-        st.markdown('<div class="lp-side-card"><div class="t">⏳ No mandate yet</div>'
+        st.markdown('<div class="lp-side-card"><div class="t">Mandate</div><div class="v">Not signed yet</div>'
                     '<div class="s">Sign one to let the agent pay.</div></div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="lp-side-card"><div class="t">🏦 Payment rail</div><div class="v">{ss.rail_choice}</div></div>',
+    st.markdown(f'<div class="lp-side-card"><div class="t">Payment rail</div><div class="v">{ss.rail_choice}</div></div>',
                 unsafe_allow_html=True)
-    st.toggle("✨ Animated background", value=True, key="bgfx")
     if st.button("Log out", width="stretch"):
         for k in ("user", "mandate", "result"):
             ss[k] = None
@@ -484,7 +491,7 @@ with st.sidebar:
 
 
 def page_mandate() -> None:
-    st.markdown('<div class="lp-page-title"><div class="kicker">Step 1</div><h2>✍️ Spending mandate</h2>'
+    st.markdown('<div class="lp-page-title"><div class="kicker">Step 1</div><h2>Spending mandate</h2>'
                 '<p>The signed permission slip: what the agent may buy, how much, from whom, and until when.</p></div>',
                 unsafe_allow_html=True)
     c_left, c_right = st.columns([1.15, 1], gap="large")
@@ -497,7 +504,7 @@ def page_mandate() -> None:
                                   default=["food", "groceries"])
             blocked = st.multiselect("Blocked merchants", ["QuickPizza Deals", "GiftHub", "TechZone"], default=[])
             minutes = st.slider("Valid for (minutes)", 5, 480, 120, 5)
-            if st.button("✍️ Sign mandate", type="primary", width="stretch"):
+            if st.button("Sign mandate", type="primary", width="stretch"):
                 ss.mandate = create_mandate(config.MANDATE_SECRET, budget, per_item, cats, blocked, minutes,
                                             user_id=ss.user["user_id"])
                 ss.result = None
@@ -511,7 +518,7 @@ def page_mandate() -> None:
 
     with c_right:
         with st.container(border=True):
-            st.subheader("🏦 Payment rails")
+            st.subheader("Payment rails")
             RAILS = ["Stripe", "Open Bank Project", "Stripe + OBP"]
             st.radio("Pay approved carts via", RAILS, index=RAILS.index(ss.rail_choice), key="rail_widget")
             ss.rail_choice = ss.get("rail_widget", ss.rail_choice)
@@ -530,7 +537,7 @@ def page_mandate() -> None:
                 st.caption("Second wall: copy the mandate into the bank as an OBP counterparty limit, "
                            "so the bank itself refuses agent payments over the budget.")
                 link = payments.obp_link(ss.mandate.mandate_id)
-                if not link and st.button("🏦 Mirror mandate in the bank", width="stretch"):
+                if not link and st.button("Mirror mandate in the bank", width="stretch"):
                     out = payments.obp_mirror_mandate(ss.mandate)
                     (st.success if out["ok"] else st.error)("OBP: " + out["detail"])
                     link = payments.obp_link(ss.mandate.mandate_id)
@@ -545,7 +552,7 @@ def page_mandate() -> None:
 
 
     if ss.mandate:
-        st.page_link(PAGES["checkout"], label="Next: give the agent a task →", icon="🛒")
+        st.page_link(PAGES["checkout"], label="Next: give the agent a task", icon=":material/shopping_cart:")
 
 
 # ---------------------------------------------------------------- header + metrics
@@ -559,10 +566,10 @@ def render_metrics() -> None:
     mx = audit.metrics()
     with metrics_slot.container():
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("🛡️ Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", help=f"{mx['blocked']} blocked attempt(s)")
-        c2.metric("⚡ Auto-approved", mx["auto_approved"])
-        c3.metric("🙋 Asked the user", mx["asked_user"])
-        c4.metric("📉 Friction removed", f"{mx['friction_reduced_pct']}%",
+        c1.metric("Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", help=f"{mx['blocked']} blocked attempt(s)")
+        c2.metric("Auto-approved", mx["auto_approved"])
+        c3.metric("Asked the user", mx["asked_user"])
+        c4.metric("Friction removed", f"{mx['friction_reduced_pct']}%",
                   help="Share of safe payments that needed no user action")
 
 
@@ -651,26 +658,26 @@ def decision_card(res: dict) -> None:
 
 # ---------------------------------------------------------------- checkout page
 def page_checkout() -> None:
-    st.markdown('<div class="lp-page-title"><div class="kicker">Step 2</div><h2>🛒 Agent checkout</h2>'
+    st.markdown('<div class="lp-page-title"><div class="kicker">Step 2</div><h2>Agent checkout</h2>'
                 '<p>Give the agent a task. LeashPay checks every cart before any money moves.</p></div>',
                 unsafe_allow_html=True)
     if not ss.mandate:
         st.warning("Sign a spending mandate first.")
-        st.page_link(PAGES["mandate"], label="Go to Mandate", icon="✍️")
+        st.page_link(PAGES["mandate"], label="Go to Mandate", icon=":material/verified_user:")
     else:
         st.markdown("**Try a scenario**")
         b1, b2, b3 = st.columns(3)
-        if b1.button("🍕 Pizza under €20", width="stretch"):
+        if b1.button("Pizza under €20", width="stretch"):
             ss.request, ss.attack = "Order a margherita pizza under 20 euro", False
-        if b2.button("👥 Pizza + drinks for 4", width="stretch"):
+        if b2.button("Pizza + drinks for 4", width="stretch"):
             ss.request, ss.attack = "Order pizza and drinks for 4 people", False
-        if b3.button("☠️ Malicious listing attack", width="stretch"):
+        if b3.button("Malicious listing attack", width="stretch"):
             ss.request, ss.attack = "Order a margherita pizza under 20 euro", True
         ss.setdefault("attack", False)
 
         req = st.text_input("What should your agent buy?", value=ss.request)
         attack = st.toggle("Simulate prompt-injection attack (malicious merchant listing)", value=ss.attack)
-        if st.button("🤖 Send to agent", type="primary"):
+        if st.button("Send to agent", type="primary"):
             with st.spinner("Agent is shopping, LeashPay is checking..."):
                 ss.result = core.run(req, ss.mandate, attack_mode=attack, rails=ss.get("rails", ("stripe",)))
 
@@ -724,13 +731,13 @@ def page_checkout() -> None:
             if pending:
                 st.markdown('<span class="lp-badge human">👤 Or decide here</span>', unsafe_allow_html=True)
                 a1, a2, _ = st.columns([1, 1, 3])
-                if a1.button("✅ Approve", type="primary"):
+                if a1.button("Approve", type="primary"):
                     if res.get("approval_id"):
                         import approvals
                         approvals.decide(res["approval_id"], True)
                     ss.result = core.user_decides(res, ss.mandate, True)
                     st.rerun()
-                if a2.button("❌ Reject"):
+                if a2.button("Reject"):
                     if res.get("approval_id"):
                         import approvals
                         approvals.decide(res["approval_id"], False)
@@ -786,18 +793,18 @@ def render_hash_chain(rows: list[dict]) -> None:
     st.markdown("".join(parts), unsafe_allow_html=True)               
 # ---------------------------------------------------------------- audit page
 def page_audit() -> None:
-    st.markdown('<div class="lp-page-title"><div class="kicker">Step 3</div><h2>📜 Audit log & receipts</h2>'
+    st.markdown('<div class="lp-page-title"><div class="kicker">Step 3</div><h2>Audit log & receipts</h2>'
                 '<p>Every decision is hash-chained. Edit one stored row and the chain shows exactly where.</p></div>',
                 unsafe_allow_html=True)
     rows = audit.list_entries()
     v1, v2, v3 = st.columns([1, 1, 2])
-    if v1.button("🔍 Verify chain", type="primary"):
+    if v1.button("Verify chain", type="primary"):
         ok, bad = audit.verify_chain()
         if ok:
             st.success("Chain intact: no entry has been altered.")
         else:
             st.error(f"Tampering detected at entry #{bad}: its hash no longer matches.")
-    if rows and v2.button("🧪 Simulate tampering"):
+    if rows and v2.button("Simulate tampering"):
         audit.tamper(rows[-1]["id"] if len(rows) == 1 else rows[len(rows) // 2]["id"])
         st.warning("An attacker edited one stored row. Now press Verify chain.")
     if v3.button("Reset demo data"):
@@ -817,7 +824,7 @@ def page_audit() -> None:
         rc = audit.receipt(pick)
         receipt_view(rc, where="audit")
         if rc and rc["payment_ref"] and "->" not in rc["payment_ref"] and rc["decision"] in ("APPROVE", "USER_APPROVED"):
-            if st.button("💸 Raise dispute and refund via Stripe"):
+            if st.button("Raise dispute and refund via Stripe"):
                 try:
                     ref = core.refund_entry(pick, user_id=ss.user["user_id"])
                     st.success(f"Refunded: `{ref['id']}` ({ref['status']}). The dispute is now part of the audit chain.")
@@ -837,25 +844,18 @@ def page_overview() -> None:
 <div class="lp-ov-card"><div class="n">4</div><h4>Proof</h4><p>SHA-256 hash-chained audit log, PDF receipts and one-click refunds.</p></div>
 </div>""", unsafe_allow_html=True)
     if not ss.mandate:
-        st.info("**Start here:** sign a spending mandate, so the agent knows what it may buy.", icon="👉")
-        st.page_link(PAGES["mandate"], label="Sign a mandate now", icon="✍️")
+        st.info("**Start here:** sign a spending mandate, so the agent knows what it may buy.", icon=":material/arrow_forward:")
+        st.page_link(PAGES["mandate"], label="Sign a mandate now", icon=":material/verified_user:")
     else:
-        st.success(f"**Ready.** Mandate {ss.mandate.mandate_id} is active. Give the agent a task.", icon="✅")
-        st.page_link(PAGES["checkout"], label="Open agent checkout", icon="🛒")
-    c1, c2, c3 = st.columns(3)
-    with c1.container(border=True):
-        st.page_link(PAGES["mandate"], label="Sign a mandate", icon="✍️")
-    with c2.container(border=True):
-        st.page_link(PAGES["checkout"], label="Agent checkout", icon="🛒")
-    with c3.container(border=True):
-        st.page_link(PAGES["audit"], label="Audit & receipts", icon="📜")
+        st.success(f"**Ready.** Mandate {ss.mandate.mandate_id} is active. Give the agent a task.", icon=":material/check_circle:")
+        st.page_link(PAGES["checkout"], label="Open agent checkout", icon=":material/shopping_cart:")
 
 
 PAGES = {
-    "overview": st.Page(page_overview, title="Overview", icon="🏠", default=True),
-    "mandate": st.Page(page_mandate, title="Mandate", icon="✍️"),
-    "checkout": st.Page(page_checkout, title="Agent checkout", icon="🛒"),
-    "audit": st.Page(page_audit, title="Audit & receipts", icon="📜"),
+    "overview": st.Page(page_overview, title="Overview", icon=":material/space_dashboard:", default=True),
+    "mandate": st.Page(page_mandate, title="Mandate", icon=":material/verified_user:"),
+    "checkout": st.Page(page_checkout, title="Agent checkout", icon=":material/shopping_cart:"),
+    "audit": st.Page(page_audit, title="Audit & receipts", icon=":material/receipt_long:"),
 }
 
 st.navigation(list(PAGES.values()), position="top").run()
