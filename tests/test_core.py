@@ -83,3 +83,18 @@ def test_rails_without_keys(monkeypatch):
     monkeypatch.setattr(config, "OBP_BANK_ID", "")
     out = payments.pay(8.5, "t", {}, rails=("stripe", "obp"))
     assert out[0]["status"] == "succeeded" and out[1]["status"] == "skipped"
+
+
+def test_refund_flow(tmp_path, monkeypatch):
+    import core, payments
+    monkeypatch.setattr(config, "AUDIT_DB", str(tmp_path / "r.db"))
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "")
+    m = create_mandate(config.MANDATE_SECRET, 50, 20, ["food"])
+    res = core.run("Order a margherita pizza under 20 euro", m)
+    assert res["entry"]["event"] == "PAID"
+    ref = core.refund_entry(res["entry"]["id"])
+    assert ref["status"] == "succeeded"
+    assert audit.verify_chain() == (True, None)
+    with pytest.raises(ValueError):
+        core.refund_entry(res["entry"]["id"])

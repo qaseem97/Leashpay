@@ -61,3 +61,28 @@ def _pay(result: dict, mandate: Mandate, decision: str, risk: int) -> dict:
     primary = refs[0] if refs else (result["payments"][0] if result["payments"] else
                                     {"rail": "none", "id": "", "status": "no rail"})
     return {**primary, "id": ",".join(p["id"] for p in refs) or primary.get("id", "")}
+
+
+def refund_entry(entry_id: int) -> dict:
+    """Dispute flow: refund the Stripe payment behind an audit entry and log it."""
+    import json as _json
+    rows = [r for r in audit.list_entries() if r["id"] == entry_id]
+    if not rows:
+        raise ValueError("Unknown entry")
+    r = rows[0]
+    if r["event"] != "PAID":
+        raise ValueError("Only paid entries can be refunded")
+    if any(x["event"] == "REFUNDED" and x["payment_ref"].endswith(r["payment_ref"]) for x in audit.list_entries()):
+        raise ValueError("Already refunded")
+    pi = next((p for p in r["payment_ref"].split(",") if p.startswith("pi_")), "")
+    if not pi:
+        raise ValueError("No Stripe payment on this entry")
+    ref = payments.stripe_refund(pi)
+    rec = audit.receipt(entry_id)
+    audit.append("REFUNDED", f"human:{r['actor'].split(':')[-1] if r['actor'].startswith('human') else 'user-akash'}",
+                 r["mandate_id"], r["mandate_hash"], r["request"], _json.loads(r["cart_json"]), r["total_eur"],
+                 "REFUNDED", r["risk_score"],
+                 [f"Dispute raised on entry #{entry_id}", f"Receipt hash {rec['receipt_hash'][:16]}...",
+                  f"Refund {ref['id']} ({ref['status']})"],
+                 payment_ref=f"{ref['id']}->{r['payment_ref']}")
+    return ref

@@ -32,6 +32,18 @@ def stripe_pay(amount_eur: float, description: str, metadata: dict) -> dict:
     return {"rail": "stripe", "id": pi.id, "status": pi.status}
 
 
+def stripe_refund(payment_intent_id: str, reason: str = "requested_by_customer") -> dict:
+    """Refund a test-mode PaymentIntent (used when a dispute is raised from a receipt)."""
+    if payment_intent_id.startswith("pi_sim_") or not config.STRIPE_SECRET_KEY:
+        return {"rail": "stripe (simulated)", "id": "re_sim_" + uuid.uuid4().hex[:12], "status": "succeeded"}
+    import stripe
+
+    stripe.api_key = config.STRIPE_SECRET_KEY
+    r = stripe.Refund.create(payment_intent=payment_intent_id, reason=reason,
+                             metadata={"source": "leashpay_dispute"})
+    return {"rail": "stripe", "id": r.id, "status": r.status}
+
+
 class OBPClient:
     """Minimal Open Bank Project sandbox client (DirectLogin)."""
 

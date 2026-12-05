@@ -200,6 +200,7 @@ with tab_pay:
 
             with st.expander("🧾 Dispute receipt for this decision"):
                 st.json(audit.receipt(res["entry"]["id"]))
+                st.caption("Refunds can be raised from this receipt in the Audit log tab.")
 
 # ---------------------------------------------------------------- audit tab
 with tab_audit:
@@ -226,6 +227,14 @@ with tab_audit:
         st.dataframe(view[["id", "time", "who", "event", "decision", "total_eur", "risk_score", "payment_ref", "hash"]],
                      hide_index=True, width="stretch")
         pick = st.selectbox("Show receipt for entry", [r["id"] for r in rows])
-        st.json(audit.receipt(pick))
+        rc = audit.receipt(pick)
+        st.json(rc)
+        if rc and rc["payment_ref"] and "->" not in rc["payment_ref"] and rc["decision"] in ("APPROVE", "USER_APPROVED"):
+            if st.button("💸 Raise dispute and refund via Stripe"):
+                try:
+                    ref = core.refund_entry(pick)
+                    st.success(f"Refunded: `{ref['id']}` ({ref['status']}). The dispute is now part of the audit chain.")
+                except Exception as exc:
+                    st.error(f"Refund failed: {exc}")
     else:
         st.caption("No decisions yet.")
