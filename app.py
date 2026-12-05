@@ -148,6 +148,152 @@ _DECISION_STYLE = {"APPROVE": ("lp-approve", "✅ Approved"), "USER_APPROVED": (
                    "ASK_USER": ("lp-ask", "⚠️ Asked the user"), "BLOCK": ("lp-block", "🛑 Blocked"),
                    "USER_REJECTED": ("lp-block", "✋ Rejected by user"), "REFUNDED": ("lp-ask", "💸 Refunded")}
 
+def _receipt_pdf(rc: dict) -> bytes:
+    """Build a structured, bank-grade A4 PDF dispute receipt using pure Python."""
+    import textwrap
+
+    def _esc(s: str) -> str:
+        clean = str(s).encode("latin-1", "replace").decode("latin-1")
+        return clean.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    def _txt(x: float, y: float, font: str, size: int, text: str, rgb: tuple = (0.09, 0.13, 0.19)) -> str:
+        r, g, b = rgb
+        return f"BT {r:.2f} {g:.2f} {b:.2f} rg /{font} {size} Tf {x:.1f} {y:.1f} Td ({_esc(text)}) Tj ET"
+
+    def _rect(x: float, y: float, w: float, h: float, fill_rgb: tuple, stroke_rgb: tuple | None = None) -> str:
+        fr, fg, fb = fill_rgb
+        if stroke_rgb:
+            sr, sg, sb = stroke_rgb
+            return f"q {fr:.2f} {fg:.2f} {fb:.2f} rg {sr:.2f} {sg:.2f} {sb:.2f} RG 0.75 w {x:.1f} {y:.1f} {w:.1f} {h:.1f} re B Q"
+        return f"q {fr:.2f} {fg:.2f} {fb:.2f} rg {x:.1f} {y:.1f} {w:.1f} {h:.1f} re f Q"
+
+    def _line(x1: float, y1: float, x2: float, y2: float, rgb: tuple = (0.82, 0.86, 0.90)) -> str:
+        r, g, b = rgb
+        return f"q {r:.2f} {g:.2f} {b:.2f} RG 0.75 w {x1:.1f} {y1:.1f} m {x2:.1f} {y2:.1f} l S Q"
+
+    ops: list[str] = []
+    # Page margin: x = 44 to 551 (width = 507), A4 height = 842
+    L, R, W = 44.0, 551.0, 507.0
+
+    # 1. Top Navy/Slate Header Banner
+    ops.append(_rect(L, 738, W, 62, (0.11, 0.16, 0.24)))
+    ops.append(_txt(L + 18, 774, "F2", 18, "LeashPay", (1.0, 1.0, 1.0)))
+    ops.append(_txt(L + 18, 754, "F1", 9, f"CRYPTOGRAPHIC AUDIT & DISPUTE RECEIPT  |  ENTRY #{rc['entry_id']}", (0.76, 0.83, 0.91)))
+
+    # Status Pill inside Header
+    dec = rc["decision"]
+    if dec in ("APPROVE", "USER_APPROVED"):
+        pill_bg, pill_fg = (0.13, 0.55, 0.32), (1.0, 1.0, 1.0)
+    elif dec in ("ASK_USER", "REFUNDED"):
+        pill_bg, pill_fg = (0.80, 0.52, 0.05), (1.0, 1.0, 1.0)
+    else:
+        pill_bg, pill_fg = (0.78, 0.18, 0.18), (1.0, 1.0, 1.0)
+    ops.append(_rect(R - 148, 755, 130, 26, pill_bg))
+    ops.append(_txt(R - 138, 764, "F2", 9, f"STATUS: {dec}", pill_fg))
+
+    # 2. Two-Column Metadata Box
+    when = datetime.fromtimestamp(rc["timestamp"]).strftime("%d %b %Y, %H:%M:%S UTC")
+    pay_ref = rc["payment_ref"] or "None (no funds moved)"
+    ops.append(_rect(L, 656, W, 70, (0.96, 0.97, 0.99), (0.84, 0.88, 0.92)))
+    # Left Column
+    ops.append(_txt(L + 14, 708, "F2", 8, "TIMESTAMP", (0.42, 0.49, 0.58)))
+    ops.append(_txt(L + 14, 695, "F1", 10, when))
+    ops.append(_txt(L + 14, 678, "F2", 8, "EXECUTING ACTOR", (0.42, 0.49, 0.58)))
+    ops.append(_txt(L + 14, 665, "F1", 10, rc["actor"]))
+    # Vertical Divider & Right Column
+    ops.append(_line(295, 662, 295, 720))
+    ops.append(_txt(310, 708, "F2", 8, "MANDATE ID", (0.42, 0.49, 0.58)))
+    ops.append(_txt(310, 695, "F3", 10, rc["mandate_id"]))
+    ops.append(_txt(310, 678, "F2", 8, "PAYMENT RAIL REFERENCE", (0.42, 0.49, 0.58)))
+    ops.append(_txt(310, 665, "F3", 9, pay_ref[:38]))
+
+    y = 632.0
+
+    # 3. User Intent / Request Section
+    ops.append(_txt(L, y, "F2", 10, "USER REQUEST / AUTHORIZED INTENT", (0.25, 0.35, 0.48)))
+    y -= 16
+    for wline in textwrap.wrap(f'"{rc["request"]}"', width=88) or ['""']:
+        ops.append(_txt(L, y, "F1", 10, wline))
+        y -= 14
+    y -= 10
+    ops.append(_line(L, y + 6, R, y + 6))
+
+    # 4. Structured Cart Table
+    y -= 10
+    ops.append(_txt(L, y, "F2", 10, "TRANSACTION LINE ITEMS", (0.25, 0.35, 0.48)))
+    y -= 22
+    # Table Header
+    ops.append(_rect(L, y - 5, W, 20, (0.91, 0.94, 0.97)))
+    ops.append(_txt(L + 8, y + 1, "F2", 8, "ITEM DESCRIPTION", (0.25, 0.35, 0.48)))
+    ops.append(_txt(L + 225, y + 1, "F2", 8, "MERCHANT", (0.25, 0.35, 0.48)))
+    ops.append(_txt(L + 345, y + 1, "F2", 8, "CATEGORY", (0.25, 0.35, 0.48)))
+    ops.append(_txt(L + 420, y + 1, "F2", 8, "QTY", (0.25, 0.35, 0.48)))
+    ops.append(_txt(L + 455, y + 1, "F2", 8, "AMOUNT", (0.25, 0.35, 0.48)))
+    y -= 20
+
+    for it in rc["cart"]:
+        qty = it.get("quantity", 1)
+        sub = it["price_eur"] * qty
+        ops.append(_txt(L + 8, y, "F1", 9, str(it["name"])[:36]))
+        ops.append(_txt(L + 225, y, "F1", 9, str(it["merchant"])[:20]))
+        ops.append(_txt(L + 345, y, "F1", 9, str(it["category"])[:14]))
+        ops.append(_txt(L + 424, y, "F1", 9, str(qty)))
+        ops.append(_txt(L + 455, y, "F1", 9, f"EUR {sub:.2f}"))
+        ops.append(_line(L, y - 6, R, y - 6, (0.90, 0.92, 0.95)))
+        y -= 20
+
+    # Total Bar
+    ops.append(_rect(R - 175, y - 8, 175, 22, (0.94, 0.96, 0.99), (0.80, 0.85, 0.90)))
+    ops.append(_txt(R - 165, y - 1, "F2", 10, f"TOTAL AMOUNT:   EUR {rc['total_eur']:.2f}"))
+    y -= 32
+
+    # 5. Policy & Intent Evaluation
+    ops.append(_txt(L, y, "F2", 10, "POLICY & INTENT EVALUATION", (0.25, 0.35, 0.48)))
+    y -= 16
+    for reason in rc["reasons"]:
+        wrapped = textwrap.wrap(reason, width=86) or [reason]
+        for idx, wline in enumerate(wrapped):
+            prefix = "•  " if idx == 0 else "    "
+            ops.append(_txt(L + 6, y, "F1", 9, f"{prefix}{wline}"))
+            y -= 14
+    y -= 14
+
+    # 6. Cryptographic Verification Box (Fixed near bottom for clean anchor)
+    box_y = min(y - 78, 125.0)
+    ops.append(_rect(L, box_y, W, 76, (0.95, 0.97, 0.99), (0.78, 0.83, 0.89)))
+    ops.append(_txt(L + 12, box_y + 58, "F2", 9, "TAMPER-EVIDENT CRYPTOGRAPHIC PROOF (SHA-256)", (0.25, 0.35, 0.48)))
+    ops.append(_txt(L + 12, box_y + 41, "F3", 8, f"Mandate Hash : {rc['mandate_hash']}"))
+    ops.append(_txt(L + 12, box_y + 26, "F3", 8, f"Audit Hash   : {rc['audit_entry_hash']}"))
+    ops.append(_txt(L + 12, box_y + 11, "F3", 8, f"Receipt Hash : {rc['receipt_hash']}"))
+
+    # Footer
+    ops.append(_line(L, 52, R, 52))
+    ops.append(_txt(L, 38, "F1", 8, "Generated by LeashPay Agentic Governance Engine  •  Verify chain integrity via audit log.", (0.45, 0.52, 0.60)))
+
+    stream = "\n".join(ops).encode("latin-1")
+
+    objs = [
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+        b"/Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents 7 0 R >> endobj\n",
+        b"4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+        b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\n",
+        b"6 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier >> endobj\n",
+        f"7 0 obj << /Length {len(stream)} >> stream\n".encode("latin-1") + stream + b"\nendstream\nendobj\n",
+    ]
+
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for obj in objs:
+        offsets.append(len(pdf))
+        pdf.extend(obj)
+    xref_pos = len(pdf)
+    pdf.extend(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("latin-1"))
+    for off in offsets:
+        pdf.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    pdf.extend(f"trailer << /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF".encode("latin-1"))
+    return bytes(pdf)
 
 def receipt_view(rc: dict | None, where: str = "") -> None:
     """Dispute receipt as a human-readable card, with the JSON one click away."""
@@ -174,11 +320,9 @@ def receipt_view(rc: dict | None, where: str = "") -> None:
         f'receipt hash <code>{rc["receipt_hash"][:16]}…</code></div></div>',
         unsafe_allow_html=True)
     c1, c2 = st.columns([1, 3])
-    c1.download_button("⬇️ Download receipt", data=json.dumps(rc, indent=2),
-                       file_name=f"leashpay-receipt-{rc['entry_id']}.json", mime="application/json",
+    c1.download_button("⬇️ Download receipt (PDF)", data=_receipt_pdf(rc),
+                       file_name=f"leashpay-receipt-{rc['entry_id']}.pdf", mime="application/pdf",
                        key=f"dl-{where}-{rc['entry_id']}-{rc['receipt_hash'][:6]}")
-    if c2.toggle("Show raw JSON", key=f"raw-{where}-{rc['entry_id']}-{rc['receipt_hash'][:6]}"):
-        st.json(rc)
 
 # ---------------------------------------------------------------- sidebar: mandate
 with st.sidebar:
