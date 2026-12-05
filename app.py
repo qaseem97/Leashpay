@@ -89,6 +89,9 @@ CSS = """
 """
 st.markdown(CSS, unsafe_allow_html=True)
 
+import bg3d
+bg3d.render(st.session_state.get("bg3d", True))
+
 # ---------------------------------------------------------------- phone approval view (?approve=<id>)
 _aid = st.query_params.get("approve")
 if _aid:
@@ -374,6 +377,7 @@ def receipt_view(rc: dict | None, where: str = "") -> None:
 
 # ---------------------------------------------------------------- sidebar: mandate
 with st.sidebar:
+    st.toggle("✨ 3D background", value=True, key="bg3d")
     who, out = st.columns([3, 1.4])
     who.markdown(f"👤 **{ss.user['display_name']}**  \n<span class='lp-small'>{ss.user['user_id']}</span>",
                  unsafe_allow_html=True)
