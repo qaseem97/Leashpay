@@ -77,6 +77,148 @@ def test_audit_chain_detects_tamper(tmp_path):
     assert audit.receipt(1, db=db)["receipt_hash"]
 
 
+def _fake_obp(monkeypatch, **methods):
+    """Configure OBP in memory and replace the network calls of OBPClient."""
+    import payments
+    for k, v in {"OBP_USERNAME": "u", "OBP_PASSWORD": "p", "OBP_CONSUMER_KEY": "k", "OBP_BANK_ID": "b",
+                 "OBP_ACCOUNT_ID": "a", "OBP_TO_BANK_ID": "tb", "OBP_TO_ACCOUNT_ID": "ta",
+                 "OBP_COUNTERPARTY_ID": ""}.items():
+        monkeypatch.setattr(config, k, v)
+    for name, fn in methods.items():
+        monkeypatch.setattr(payments.OBPClient, name, fn)
+    return payments
+
+
+def test_funds_no_blocks(mandate):
+    from policy import apply_funds_check
+    d = apply_funds_check(evaluate([line("Margherita Pizza", 8.5)], mandate, SECRET), {"answer": "no"})
+    assert d.status == BLOCK and any("insufficient funds" in r for r in d.reasons)
+
+
+def test_funds_unchecked_does_not_block(mandate):
+    from policy import apply_funds_check
+    d = apply_funds_check(evaluate([line("Margherita Pizza", 8.5)], mandate, SECRET), {"answer": None})
+    assert d.status == APPROVE
+
+
+def test_mandate_limit_matches_budget(mandate):
+    import payments
+    lim = payments.mandate_limit(mandate)
+    assert lim["max_total_amount"] == "50.00" and lim["max_single_amount"] == "50.00"
+    assert lim["currency"] == "EUR"
+
+
+def test_mirrored_mandate_pays_counterparty_with_tags(monkeypatch, mandate):
+    calls = {}
+
+    def create_cp(self, *a):
+        return {"counterparty_id": "cp-1"}
+
+    def create_limit(self, bank, acct, cp, limit):
+        calls["limit"] = (cp, limit)
+        return {"counterparty_limit_id": "lim-1", **limit}
+
+    def pay_cp(self, bank, acct, cp, amount, desc, attrs):
+        calls["pay"] = (cp, amount, attrs)
+        return {"id": "tr-1", "status": "COMPLETED"}
+
+    payments = _fake_obp(monkeypatch, create_counterparty=create_cp,
+                         create_counterparty_limit=create_limit, pay_counterparty=pay_cp)
+    assert payments.obp_mirror_mandate(mandate)["ok"]
+    assert calls["limit"][0] == "cp-1" and calls["limit"][1]["max_total_amount"] == "50.00"
+    out = payments.obp_pay(8.5, "pizza", {"mandate_id": mandate.mandate_id, "initiator": "ai_agent"})
+    assert out == {"rail": "obp counterparty (bank-limited)", "id": "tr-1", "status": "COMPLETED"}
+    names = {a["name"]: a["value"] for a in calls["pay"][2]}
+    assert names == {"LEASHPAY_MANDATE_ID": mandate.mandate_id, "INITIATED_BY": "ai_agent"}
+
+
+def test_bank_refusal_is_reported(monkeypatch, mandate):
+    def pay_cp(self, *a):
+        raise payments_mod.OBPError("HTTP 400: OBP-40044: max_total_amount exceeded")
+
+    import payments as payments_mod
+    payments = _fake_obp(monkeypatch, create_counterparty=lambda self, *a: {"counterparty_id": "cp-2"},
+                         create_counterparty_limit=lambda self, *a: {}, pay_counterparty=pay_cp)
+    payments.obp_mirror_mandate(mandate)
+    out = payments.obp_pay(60, "too much", {"mandate_id": mandate.mandate_id})
+    assert out["status"].startswith("refused by bank") and "exceeded" in out["status"]
+
+
+def test_pipeline_runs_funds_check_on_obp_rail(monkeypatch, mandate, tmp_path):
+    import core
+    monkeypatch.setattr(config, "AUDIT_DB", str(tmp_path / "a.db"))
+    monkeypatch.setattr(config, "MANDATE_SECRET", SECRET)
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "")  # deterministic agent, no network
+    _fake_obp(monkeypatch, funds_available=lambda self, *a: "no",
+              pay=lambda self, *a: pytest.fail("must not pay when funds are missing"))
+    res = core.run("Order a margherita pizza under 20 euro", mandate, rails=("obp",))
+    assert res["decision"].status == BLOCK and res["payments"] == []
+    assert res["bank_checks"][0]["answer"] == "no"
+
+
+class _FakeApi:
+    """Records OBP v7 calls made by obp_setup and answers like the sandbox."""
+
+    def __init__(self, banks=None, role_error=None):
+        self.calls, self.banks, self.role_error = [], banks or [], role_error
+
+    def call(self, method, path, body=None):
+        import payments
+        self.calls.append((method, path, body))
+        if path == "/users/current":
+            return {"user_id": "u-1", "username": "tester"}
+        if path == "/my/banks":
+            return {"banks": self.banks} if method == "GET" else {"bank_id": "new-bank-1"}
+        if path.endswith("/entitlements"):
+            if self.role_error:
+                raise payments.OBPError(self.role_error)
+            return {}
+        if method == "PUT" and "/accounts/" in path:
+            return {"account_id": path.rsplit("/", 1)[1]}
+        if path.endswith("/historical/transactions"):
+            return {"transaction_id": "tx-1"}
+        raise AssertionError(f"unexpected call {method} {path}")
+
+
+def test_obp_setup_creates_bank_accounts_and_env(tmp_path):
+    import obp_setup
+    env = tmp_path / ".env"
+    env.write_text("﻿GEMINI_API_KEY=keep-me\nOBP_BANK_ID=\nOBP_ACCOUNT_ID=\n", encoding="utf-8")
+    api = _FakeApi()
+    values = obp_setup.run_setup(api, log=lambda *_: None, env_file=env)
+
+    assert values["OBP_BANK_ID"] == values["OBP_TO_BANK_ID"] == "new-bank-1"
+    assert values["OBP_ACCOUNT_ID"] != values["OBP_TO_ACCOUNT_ID"]
+    roles = [b["role_name"] for m, p, b in api.calls if p.endswith("/entitlements")]
+    assert roles == list(obp_setup.ROLES)
+    fund = next(b for m, p, b in api.calls if p.endswith("/historical/transactions"))
+    assert fund["from_account_id"] == values["OBP_TO_ACCOUNT_ID"]
+    assert fund["to_account_id"] == values["OBP_ACCOUNT_ID"]
+    assert all(b["balance"]["amount"] == "0" for m, p, b in api.calls if m == "PUT")
+
+    text = env.read_text(encoding="utf-8")
+    assert "GEMINI_API_KEY=keep-me" in text
+    assert f"OBP_ACCOUNT_ID={values['OBP_ACCOUNT_ID']}" in text
+    assert "OBP_TO_ACCOUNT_ID=" in text and text.count("OBP_BANK_ID=") == 1
+
+
+def test_obp_setup_reuses_existing_bank_and_roles(tmp_path):
+    import obp_setup
+    api = _FakeApi(banks=[{"bank_id": "my-bank"}], role_error="HTTP 400: Entitlement already exists")
+    values = obp_setup.run_setup(api, log=lambda *_: None, env_file=tmp_path / ".env")
+    assert values["OBP_BANK_ID"] == "my-bank"
+    assert not any(m == "POST" and p == "/my/banks" for m, p, b in api.calls)
+
+
+def test_obp_setup_stops_on_real_refusal(tmp_path):
+    import obp_setup
+    import payments
+    api = _FakeApi(role_error="HTTP 403: OBP-20006: User is missing one or more roles")
+    with pytest.raises(payments.OBPError):
+        obp_setup.run_setup(api, log=lambda *_: None, env_file=tmp_path / ".env")
+    assert not (tmp_path / ".env").exists()
+
+
 def test_rails_without_keys(monkeypatch):
     import payments
     monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")

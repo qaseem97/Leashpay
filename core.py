@@ -7,7 +7,7 @@ import payments
 from agent import propose_cart
 from intent import check_intent
 from mandate import Mandate
-from policy import APPROVE, ASK_USER, BLOCK, apply_intent, cart_total, evaluate
+from policy import APPROVE, ASK_USER, BLOCK, apply_funds_check, apply_intent, cart_total, evaluate
 
 
 def run(request: str, mandate: Mandate, attack_mode: bool = False, rails: tuple = ("stripe",)) -> dict:
@@ -15,10 +15,15 @@ def run(request: str, mandate: Mandate, attack_mode: bool = False, rails: tuple 
     cart = proposal["cart"]
     decision = evaluate(cart, mandate, config.MANDATE_SECRET, audit.recent_payments(mandate.mandate_id))
     decision = apply_intent(decision, check_intent(request, cart))
+    bank_checks = []
+    if "obp" in rails and decision.status != BLOCK and payments.obp_configured():
+        funds = payments.obp_funds_check(cart_total(cart))
+        bank_checks.append({"check": "OBP confirmation of funds", **funds})
+        decision = apply_funds_check(decision, funds)
     result = {
         "request": request, "cart": cart, "total": cart_total(cart), "agent_mode": proposal["mode"],
         "agent_notes": proposal["notes"], "decision": decision, "payment": None, "payments": [], "entry": None,
-        "rails": tuple(rails),
+        "rails": tuple(rails), "bank_checks": bank_checks,
     }
     common = dict(mandate_id=mandate.mandate_id, mandate_hash=mandate.mandate_hash(), request=request,
                   cart=cart, total_eur=result["total"], decision=decision.status,

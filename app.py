@@ -69,6 +69,28 @@ with st.sidebar:
         import payments
         stt = payments.obp_status()
         (st.success if stt["ok"] else st.error)("OBP: " + stt["detail"])
+        accts = [{"bank_id": a.get("bank_id", ""), "account_id": a.get("id", ""), "label": a.get("label", "")}
+                 for a in stt.get("accounts", [])]
+        if accts:
+            st.caption("Your OBP accounts. Copy bank_id / account_id into .env (OBP_BANK_ID, OBP_ACCOUNT_ID).")
+            st.dataframe(pd.DataFrame(accts), hide_index=True, width="stretch")
+    if ss.mandate and "obp" in ss.rails:
+        import payments
+        st.caption("Second wall: copy the mandate into the bank as an OBP counterparty limit, "
+                   "so the bank itself refuses agent payments over the budget.")
+        link = payments.obp_link(ss.mandate.mandate_id)
+        if not link and st.button("🏦 Mirror mandate in the bank", width="stretch"):
+            out = payments.obp_mirror_mandate(ss.mandate)
+            (st.success if out["ok"] else st.error)("OBP: " + out["detail"])
+            link = payments.obp_link(ss.mandate.mandate_id)
+        if link:
+            st.success(f"Bank-side limit active · counterparty `{link['counterparty_id'][:12]}…`")
+            if st.button("Show bank limit status", width="stretch"):
+                stt = payments.obp_limit_status(ss.mandate.mandate_id)
+                if stt["ok"]:
+                    st.json(stt["status"])
+                else:
+                    st.error("OBP: " + stt["detail"])
     st.divider()
     st.caption(f"Agent/intent model: {'Gemini ' + config.GEMINI_MODEL if llm.available() else 'heuristic (no GEMINI_API_KEY)'}")
     st.caption(f"Payments: {'Stripe test mode' if config.STRIPE_SECRET_KEY else 'Stripe simulated (no key)'}")
@@ -107,9 +129,18 @@ def decision_card(res: dict) -> None:
     if d.status == "BLOCK" and any(i["category"] == "gift_cards" for i in res["cart"]):
         st.markdown('<div class="lp-alert">🚨 Prompt-injection attack stopped: no payment was created.</div>',
                     unsafe_allow_html=True)
+    for c in res.get("bank_checks") or []:
+        mark = {"yes": "✅", "no": "🛑"}.get(c.get("answer"), "⚪")
+        st.caption(f"🏦 {c['check']}: {mark} {c['detail']}")
     for p in res.get("payments") or []:
         icon = "💳" if p["rail"].startswith("stripe") else "🏦"
-        st.info(f"{icon} {p['rail']} · `{p['id'] or '-'}` · {p['status']}")
+        line = f"{icon} {p['rail']} · `{p['id'] or '-'}` · {p['status']}"
+        if str(p["status"]).startswith("refused by bank"):
+            st.error(line + "  \nThe bank refused this payment itself, with the reason above.")
+        elif str(p["status"]).startswith("error"):
+            st.warning(line)
+        else:
+            st.info(line)
 
 
 # ---------------------------------------------------------------- checkout tab

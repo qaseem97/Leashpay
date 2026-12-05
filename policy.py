@@ -81,6 +81,14 @@ def evaluate(
     return d
 
 
+def apply_funds_check(d: Decision, funds: dict) -> Decision:
+    """Bank Confirmation of Funds (OBP). Only a clear 'no' changes the decision; an unchecked
+    answer (None) is noted by the caller but never blocks, so a sandbox outage can't break checkout."""
+    if funds.get("answer") == "no":
+        d.escalate(BLOCK, "Bank (OBP) reports insufficient funds for this payment", 90)
+    return d
+
+
 def apply_intent(d: Decision, intent: dict) -> Decision:
     """Combine the LLM intent score with the policy decision (can only make it stricter)."""
     d.intent = intent

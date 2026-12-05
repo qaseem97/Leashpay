@@ -39,6 +39,19 @@ streamlit run app.py
 
 For the OBP rail, fill `OBP_*` in `.env` (bank and account IDs from the sandbox) and use **Check OBP connection** in the sidebar.
 
+### Open Bank Project: the bank as a second wall
+
+With the rail set to **Open Bank Project** or **Stripe + OBP**:
+
+| OBP endpoint | What LeashPay does with it |
+|---|---|
+| Check Available Funds (`funds-available`) | Before paying, asks the bank whether the account can cover the cart. A `no` blocks the payment. |
+| Create Counterparty + Create Counterparty Limit | **🏦 Mirror mandate in the bank** copies the mandate budget into the bank as a counterparty limit. |
+| Create Transaction Request (COUNTERPARTY) | Payments for a mirrored mandate go to that counterparty, so the bank enforces the limit itself, and they carry the tags `LEASHPAY_MANDATE_ID`, `INITIATED_BY=ai_agent`, `LEASHPAY_DECISION`, `LEASHPAY_RISK_SCORE`. |
+| Get Counterparty Limit Status | **Show bank limit status** in the sidebar. |
+
+Without a mirrored mandate the OBP rail falls back to a plain `SANDBOX_TAN` transfer.
+
 Without keys the app still runs: a rule-based agent, a heuristic intent check and simulated Stripe payments.
 
 ## Demo scenarios

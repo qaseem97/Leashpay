@@ -24,6 +24,11 @@ OBP_BANK_ID = os.getenv("OBP_BANK_ID", "")
 OBP_ACCOUNT_ID = os.getenv("OBP_ACCOUNT_ID", "")
 OBP_TO_BANK_ID = os.getenv("OBP_TO_BANK_ID", "")
 OBP_TO_ACCOUNT_ID = os.getenv("OBP_TO_ACCOUNT_ID", "")
+OBP_VIEW_ID = os.getenv("OBP_VIEW_ID", "owner")
+# Optional: reuse an existing counterparty for the merchant instead of creating one per mandate
+OBP_COUNTERPARTY_ID = os.getenv("OBP_COUNTERPARTY_ID", "")
+# Max number of payments the bank allows on a mirrored mandate
+OBP_MAX_TRANSACTIONS = int(os.getenv("OBP_MAX_TRANSACTIONS", "10"))
 
 # HMAC secret used to sign spending mandates
 MANDATE_SECRET = os.getenv("MANDATE_SECRET", "dev-only-change-me")
