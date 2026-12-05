@@ -115,12 +115,20 @@ with st.sidebar:
 st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
             '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
 
-mx = audit.metrics()
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("🛡️ Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", help=f"{mx['blocked']} blocked attempt(s)")
-c2.metric("⚡ Auto-approved", mx["auto_approved"])
-c3.metric("🙋 Asked the user", mx["asked_user"])
-c4.metric("📉 Friction removed", f"{mx['friction_reduced_pct']}%", help="Share of safe payments that needed no user action")
+metrics_slot = st.empty()
+
+
+def render_metrics() -> None:
+    """Drawn at the END of each run so the numbers include the action just taken."""
+    mx = audit.metrics()
+    with metrics_slot.container():
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("🛡️ Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", help=f"{mx['blocked']} blocked attempt(s)")
+        c2.metric("⚡ Auto-approved", mx["auto_approved"])
+        c3.metric("🙋 Asked the user", mx["asked_user"])
+        c4.metric("📉 Friction removed", f"{mx['friction_reduced_pct']}%",
+                  help="Share of safe payments that needed no user action")
+
 
 tab_pay, tab_audit = st.tabs(["🛒 Agent checkout", "📜 Audit log & receipts"])
 
@@ -295,3 +303,5 @@ with tab_audit:
                     st.error(f"Refund failed: {exc}")
     else:
         st.caption("No decisions yet.")
+
+render_metrics()
