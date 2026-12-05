@@ -117,12 +117,14 @@ def metrics(db: str | None = None) -> dict:
     auto = [r for r in rows if r["event"] == "PAID" and r["actor"].startswith("agent")]
     asked = [r for r in rows if r["event"] == "ASKED_USER"]
     decided = len(auto) + len(asked)
+    refunded = [r for r in rows if r["event"] == "REFUNDED"]
     return {
         "fraud_blocked_eur": round(sum(r["total_eur"] for r in blocked), 2),
         "blocked": len(blocked),
         "auto_approved": len(auto),
         "asked_user": len(asked),
         "friction_reduced_pct": round(100 * len(auto) / decided) if decided else 0,
+        "refunded": len(refunded),
     }
 
 

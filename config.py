@@ -36,6 +36,9 @@ MANDATE_SECRET = os.getenv("MANDATE_SECRET", "dev-only-change-me")
 # SQLite file for the hash-chained audit log
 AUDIT_DB = os.getenv("AUDIT_DB", "leashpay_audit.db")
 
+# Base URL the phone uses to reach this app (leave empty to auto-detect the LAN IP)
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")
+
 # Thresholds
 ASK_THRESHOLD = 0.7          # ask the user when the cart uses >70% of the budget
 INTENT_BLOCK_BELOW = 0.6     # block when intent match is below this

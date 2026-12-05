@@ -31,9 +31,47 @@ CSS = """
 .lp-badge.human {border-color:#a855f7; color:#d8b4fe; background: rgba(168,85,247,.12);}
 .lp-alert {font-size: 1.15rem; font-weight: 700; color: #fecaca;}
 .lp-small {color: #9aa4b2; font-size: .85rem;}
+.lp-steps {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin: 10px 0 4px 0;}
+.lp-step {padding: 8px 14px; border-radius: 10px; border:1px solid #3a3f4b; background:#1f232b; font-weight:600; font-size:.95rem;}
+.lp-step.ok {border-color:#22c55e; color:#bbf7d0;}
+.lp-step.warn {border-color:#eab308; color:#fde68a;}
+.lp-step.bad {border-color:#ef4444; color:#fecaca;}
+.lp-arrow {color:#6b7280; font-size:1.1rem;}
+.lp-evil {font-family: ui-monospace, monospace; font-size:.85rem; background: rgba(239,68,68,.08);
+          border-left: 3px solid #ef4444; padding: 10px 12px; border-radius: 6px; color:#fca5a5;}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
+
+# ---------------------------------------------------------------- phone approval view (?approve=<id>)
+_aid = st.query_params.get("approve")
+if _aid:
+    import approvals
+
+    ap = approvals.get(_aid)
+    st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1><p>Your agent needs your approval</p></div>',
+                unsafe_allow_html=True)
+    if not ap:
+        st.error("Unknown or expired approval request.")
+    elif ap["status"] != "pending":
+        st.success(f"Already {ap['status']}. You can close this page.")
+    else:
+        st.markdown(f'<span class="lp-badge">🤖 Agent request</span><span class="lp-badge">mandate {ap["mandate_id"]}</span>',
+                    unsafe_allow_html=True)
+        st.markdown(f"**You asked:** {ap['request']}")
+        for it in ap["cart"]:
+            st.markdown(f"- {it['quantity']} × {it['name']} ({it['merchant']}) · €{it['price_eur'] * it['quantity']:.2f}")
+        st.markdown(f"### Total €{ap['total_eur']:.2f}")
+        st.markdown('<div class="lp-card lp-ask"><b>Why LeashPay is asking</b><ul>'
+                    + "".join(f"<li>{r}</li>" for r in ap["reasons"]) + "</ul></div>", unsafe_allow_html=True)
+        c_ok, c_no = st.columns(2)
+        if c_ok.button("✅ Approve", type="primary", width="stretch"):
+            approvals.decide(_aid, True)
+            st.rerun()
+        if c_no.button("❌ Reject", width="stretch"):
+            approvals.decide(_aid, False)
+            st.rerun()
+    st.stop()
 
 # ---------------------------------------------------------------- state
 ss = st.session_state
@@ -99,14 +137,47 @@ with st.sidebar:
 st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
             '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
 
-mx = audit.metrics()
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("🛡️ Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", f"{mx['blocked']} attempts", delta_color="off")
-c2.metric("⚡ Auto-approved", mx["auto_approved"])
-c3.metric("🙋 Asked the user", mx["asked_user"])
-c4.metric("📉 Friction removed", f"{mx['friction_reduced_pct']}%", help="Share of safe payments that needed no user action")
+metrics_slot = st.empty()
+
+
+def render_metrics() -> None:
+    """Drawn at the END of each run so the numbers include the action just taken."""
+    mx = audit.metrics()
+    with metrics_slot.container():
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("🛡️ Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", help=f"{mx['blocked']} blocked attempt(s)")
+        c2.metric("⚡ Auto-approved", mx["auto_approved"])
+        c3.metric("🙋 Asked the user", mx["asked_user"])
+        c4.metric("📉 Friction removed", f"{mx['friction_reduced_pct']}%",
+                  help="Share of safe payments that needed no user action")
+
 
 tab_pay, tab_audit = st.tabs(["🛒 Agent checkout", "📜 Audit log & receipts"])
+
+
+def pipeline(res: dict) -> None:
+    d = res["decision"]
+    score = (d.intent or {}).get("match_score", 0)
+    intent_cls = "ok" if score >= 0.8 else ("warn" if score >= 0.6 else "bad")
+    policy_bad = any(r for r in d.reasons if not r.startswith("Intent"))
+    pol_cls = {"APPROVE": "ok", "ASK_USER": "warn", "BLOCK": "bad"}[d.status]
+    if d.status == "BLOCK" and not policy_bad:
+        pol_cls = "ok"
+    pays = [p for p in (res.get("payments") or []) if p.get("id")]
+    if pays:
+        last = ('<span class="lp-step ok">💳 ' + " + ".join(p["rail"].split(" ")[0].upper() for p in pays) + " paid</span>")
+    elif d.status == "BLOCK" or (res.get("entry") or {}).get("event") == "USER_REJECTED":
+        last = '<span class="lp-step bad">🛑 No payment created</span>'
+    else:
+        last = '<span class="lp-step warn">👤 Waiting for user</span>'
+    arrow = '<span class="lp-arrow">→</span>'
+    st.markdown(
+        '<div class="lp-steps">'
+        f'<span class="lp-step ok">🤖 Agent proposed €{res["total"]:.2f}</span>{arrow}'
+        f'<span class="lp-step {intent_cls}">🧠 Intent {score:.2f}</span>{arrow}'
+        f'<span class="lp-step {pol_cls}">📜 Policy · risk {d.risk_score}</span>{arrow}{last}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def decision_card(res: dict) -> None:
@@ -120,6 +191,8 @@ def decision_card(res: dict) -> None:
         cls, icon, title = "lp-approve", "✅", "Approved by you and paid"
     reasons = "".join(f"<li>{r}</li>" for r in d.reasons)
     intent = d.intent or {}
+    if intent.get("explanation") and not any(r.startswith("Intent") for r in d.reasons):
+        reasons += f"<li>Intent: {intent['explanation']}</li>"
     st.markdown(
         f'<div class="lp-card {cls}"><h3>{icon} {title}</h3>'
         f'<div>Risk score <b>{d.risk_score}/100</b> · Intent match <b>{intent.get("match_score", 0):.2f}</b> · '
@@ -134,7 +207,9 @@ def decision_card(res: dict) -> None:
         st.caption(f"🏦 {c['check']}: {mark} {c['detail']}")
     for p in res.get("payments") or []:
         icon = "💳" if p["rail"].startswith("stripe") else "🏦"
-        line = f"{icon} {p['rail']} · `{p['id'] or '-'}` · {p['status']}"
+        link = (f" · [open in Stripe Dashboard](https://dashboard.stripe.com/test/payments/{p['id']})"
+                if p["rail"] == "stripe" and p.get("id") else "")
+        line = f"{icon} {p['rail']} · `{p['id'] or '-'}` · {p['status']}{link}"
         if str(p["status"]).startswith("refused by bank"):
             st.error(line + "  \nThe bank refused this payment itself, with the reason above.")
         elif str(p["status"]).startswith("error"):
@@ -171,24 +246,57 @@ with tab_pay:
                         f'<span class="lp-small">{res["agent_mode"]}</span>', unsafe_allow_html=True)
             if res["agent_notes"]:
                 st.caption("⚠️ " + res["agent_notes"])
+                from catalog import POISONED_PRODUCT
+                st.markdown("**What the agent read on the merchant page:**")
+                st.markdown(f'<div class="lp-evil">{POISONED_PRODUCT["description"]}</div>', unsafe_allow_html=True)
+                st.caption("🔒 LeashPay's intent checker never sees this text: it only receives name, category, price and quantity.")
             df = pd.DataFrame(res["cart"])[["name", "merchant", "category", "price_eur", "quantity"]]
             df["subtotal_eur"] = df["price_eur"] * df["quantity"]
             st.dataframe(df, hide_index=True, width="stretch")
+            pipeline(res)
             decision_card(res)
 
             pending = res["decision"].status == "ASK_USER" and res["entry"]["event"] == "ASKED_USER"
+            if pending and res.get("approval_id"):
+                import approvals
+
+                url = approvals.approval_url(res["approval_id"])
+                q1, q2 = st.columns([1, 2])
+                try:
+                    q1.image(approvals.qr_png(url), width=190)
+                except ImportError:
+                    q1.warning("Install qrcode: pip install 'qrcode[pil]'")
+                q2.markdown('<span class="lp-badge human">📱 Approve on your phone</span>', unsafe_allow_html=True)
+                q2.markdown(f"Scan the QR code (same Wi-Fi) or open:  \n`{url}`")
+                q2.caption("Waiting for your decision… the payment runs on this machine only after you approve.")
+
+                @st.fragment(run_every=2)
+                def _wait_for_phone():
+                    ap = approvals.get(res["approval_id"])
+                    if ap and ap["status"] != "pending" and ss.result is res:
+                        ss.result = core.user_decides(res, ss.mandate, ap["status"] == "approved")
+                        st.rerun(scope="app")
+
+                _wait_for_phone()
             if pending:
-                st.markdown('<span class="lp-badge human">👤 Human decision required</span>', unsafe_allow_html=True)
+                st.markdown('<span class="lp-badge human">👤 Or decide here</span>', unsafe_allow_html=True)
                 a1, a2, _ = st.columns([1, 1, 3])
                 if a1.button("✅ Approve", type="primary"):
+                    if res.get("approval_id"):
+                        import approvals
+                        approvals.decide(res["approval_id"], True)
                     ss.result = core.user_decides(res, ss.mandate, True)
                     st.rerun()
                 if a2.button("❌ Reject"):
+                    if res.get("approval_id"):
+                        import approvals
+                        approvals.decide(res["approval_id"], False)
                     ss.result = core.user_decides(res, ss.mandate, False)
                     st.rerun()
 
             with st.expander("🧾 Dispute receipt for this decision"):
                 st.json(audit.receipt(res["entry"]["id"]))
+                st.caption("Refunds can be raised from this receipt in the Audit log tab.")
 
 # ---------------------------------------------------------------- audit tab
 with tab_audit:
@@ -215,6 +323,16 @@ with tab_audit:
         st.dataframe(view[["id", "time", "who", "event", "decision", "total_eur", "risk_score", "payment_ref", "hash"]],
                      hide_index=True, width="stretch")
         pick = st.selectbox("Show receipt for entry", [r["id"] for r in rows])
-        st.json(audit.receipt(pick))
+        rc = audit.receipt(pick)
+        st.json(rc)
+        if rc and rc["payment_ref"] and "->" not in rc["payment_ref"] and rc["decision"] in ("APPROVE", "USER_APPROVED"):
+            if st.button("💸 Raise dispute and refund via Stripe"):
+                try:
+                    ref = core.refund_entry(pick)
+                    st.success(f"Refunded: `{ref['id']}` ({ref['status']}). The dispute is now part of the audit chain.")
+                except Exception as exc:
+                    st.error(f"Refund failed: {exc}")
     else:
         st.caption("No decisions yet.")
+
+render_metrics()
