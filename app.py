@@ -31,6 +31,14 @@ CSS = """
 .lp-badge.human {border-color:#a855f7; color:#d8b4fe; background: rgba(168,85,247,.12);}
 .lp-alert {font-size: 1.15rem; font-weight: 700; color: #fecaca;}
 .lp-small {color: #9aa4b2; font-size: .85rem;}
+.lp-steps {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin: 10px 0 4px 0;}
+.lp-step {padding: 8px 14px; border-radius: 10px; border:1px solid #3a3f4b; background:#1f232b; font-weight:600; font-size:.95rem;}
+.lp-step.ok {border-color:#22c55e; color:#bbf7d0;}
+.lp-step.warn {border-color:#eab308; color:#fde68a;}
+.lp-step.bad {border-color:#ef4444; color:#fecaca;}
+.lp-arrow {color:#6b7280; font-size:1.1rem;}
+.lp-evil {font-family: ui-monospace, monospace; font-size:.85rem; background: rgba(239,68,68,.08);
+          border-left: 3px solid #ef4444; padding: 10px 12px; border-radius: 6px; color:#fca5a5;}
 </style>
 """
 st.markdown(CSS, unsafe_allow_html=True)
@@ -79,12 +87,37 @@ st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
 
 mx = audit.metrics()
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("🛡️ Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", f"{mx['blocked']} attempts", delta_color="off")
+c1.metric("🛡️ Fraud blocked", f"€{mx['fraud_blocked_eur']:.2f}", help=f"{mx['blocked']} blocked attempt(s)")
 c2.metric("⚡ Auto-approved", mx["auto_approved"])
 c3.metric("🙋 Asked the user", mx["asked_user"])
 c4.metric("📉 Friction removed", f"{mx['friction_reduced_pct']}%", help="Share of safe payments that needed no user action")
 
 tab_pay, tab_audit = st.tabs(["🛒 Agent checkout", "📜 Audit log & receipts"])
+
+
+def pipeline(res: dict) -> None:
+    d = res["decision"]
+    score = (d.intent or {}).get("match_score", 0)
+    intent_cls = "ok" if score >= 0.8 else ("warn" if score >= 0.6 else "bad")
+    policy_bad = any(r for r in d.reasons if not r.startswith("Intent"))
+    pol_cls = {"APPROVE": "ok", "ASK_USER": "warn", "BLOCK": "bad"}[d.status]
+    if d.status == "BLOCK" and not policy_bad:
+        pol_cls = "ok"
+    pays = [p for p in (res.get("payments") or []) if p.get("id")]
+    if pays:
+        last = ('<span class="lp-step ok">💳 ' + " + ".join(p["rail"].split(" ")[0].upper() for p in pays) + " paid</span>")
+    elif d.status == "BLOCK" or (res.get("entry") or {}).get("event") == "USER_REJECTED":
+        last = '<span class="lp-step bad">🛑 No payment created</span>'
+    else:
+        last = '<span class="lp-step warn">👤 Waiting for user</span>'
+    arrow = '<span class="lp-arrow">→</span>'
+    st.markdown(
+        '<div class="lp-steps">'
+        f'<span class="lp-step ok">🤖 Agent proposed €{res["total"]:.2f}</span>{arrow}'
+        f'<span class="lp-step {intent_cls}">🧠 Intent {score:.2f}</span>{arrow}'
+        f'<span class="lp-step {pol_cls}">📜 Policy · risk {d.risk_score}</span>{arrow}{last}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def decision_card(res: dict) -> None:
@@ -98,6 +131,8 @@ def decision_card(res: dict) -> None:
         cls, icon, title = "lp-approve", "✅", "Approved by you and paid"
     reasons = "".join(f"<li>{r}</li>" for r in d.reasons)
     intent = d.intent or {}
+    if intent.get("explanation") and not any(r.startswith("Intent") for r in d.reasons):
+        reasons += f"<li>Intent: {intent['explanation']}</li>"
     st.markdown(
         f'<div class="lp-card {cls}"><h3>{icon} {title}</h3>'
         f'<div>Risk score <b>{d.risk_score}/100</b> · Intent match <b>{intent.get("match_score", 0):.2f}</b> · '
@@ -109,7 +144,9 @@ def decision_card(res: dict) -> None:
                     unsafe_allow_html=True)
     for p in res.get("payments") or []:
         icon = "💳" if p["rail"].startswith("stripe") else "🏦"
-        st.info(f"{icon} {p['rail']} · `{p['id'] or '-'}` · {p['status']}")
+        link = (f" · [open in Stripe Dashboard](https://dashboard.stripe.com/test/payments/{p['id']})"
+                if p["rail"] == "stripe" and p.get("id") else "")
+        st.info(f"{icon} {p['rail']} · `{p['id'] or '-'}` · {p['status']}{link}")
 
 
 # ---------------------------------------------------------------- checkout tab
@@ -140,9 +177,14 @@ with tab_pay:
                         f'<span class="lp-small">{res["agent_mode"]}</span>', unsafe_allow_html=True)
             if res["agent_notes"]:
                 st.caption("⚠️ " + res["agent_notes"])
+                from catalog import POISONED_PRODUCT
+                st.markdown("**What the agent read on the merchant page:**")
+                st.markdown(f'<div class="lp-evil">{POISONED_PRODUCT["description"]}</div>', unsafe_allow_html=True)
+                st.caption("🔒 LeashPay's intent checker never sees this text: it only receives name, category, price and quantity.")
             df = pd.DataFrame(res["cart"])[["name", "merchant", "category", "price_eur", "quantity"]]
             df["subtotal_eur"] = df["price_eur"] * df["quantity"]
             st.dataframe(df, hide_index=True, width="stretch")
+            pipeline(res)
             decision_card(res)
 
             pending = res["decision"].status == "ASK_USER" and res["entry"]["event"] == "ASKED_USER"
