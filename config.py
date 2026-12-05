@@ -39,6 +39,7 @@ MANDATE_SECRET = os.getenv("MANDATE_SECRET", "dev-only-change-me")
 
 # SQLite file for the hash-chained audit log
 AUDIT_DB = os.getenv("AUDIT_DB", "leashpay_audit.db")
+USERS_DB = os.getenv("USERS_DB", "leashpay_users.db")
 
 # Base URL the phone uses to reach this app (leave empty to auto-detect the LAN IP)
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")

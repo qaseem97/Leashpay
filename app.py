@@ -78,6 +78,44 @@ ss = st.session_state
 ss.setdefault("mandate", None)
 ss.setdefault("result", None)
 ss.setdefault("request", "Order a margherita pizza under 20 euro")
+ss.setdefault("user", None)
+
+# ---------------------------------------------------------------- sign up / log in
+if not ss.user:
+    import users
+
+    st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
+                '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
+    _, mid, _ = st.columns([1, 1.4, 1])
+    with mid:
+        t_login, t_signup = st.tabs(["🔑 Log in", "✨ Sign up"])
+        with t_login:
+            with st.form("login"):
+                u = st.text_input("Username")
+                pw = st.text_input("Password", type="password")
+                if st.form_submit_button("Log in", type="primary", width="stretch"):
+                    user = users.login(u, pw)
+                    if user:
+                        ss.user = user
+                        st.rerun()
+                    st.error("Wrong username or password.")
+        with t_signup:
+            with st.form("signup"):
+                name = st.text_input("Your name")
+                u = st.text_input("Username", help="3-20 characters: letters, digits, dot, dash, underscore")
+                pw = st.text_input("Password", type="password", help=f"At least {users.MIN_PASSWORD} characters")
+                pw2 = st.text_input("Repeat password", type="password")
+                if st.form_submit_button("Create account", type="primary", width="stretch"):
+                    if pw != pw2:
+                        st.error("The two passwords do not match.")
+                    else:
+                        try:
+                            ss.user = users.signup(u, pw, name)
+                            st.rerun()
+                        except ValueError as exc:
+                            st.error(str(exc))
+        st.caption("🔒 Passwords are stored only as a salted scrypt hash on this machine.")
+    st.stop()
 
 
 # ---------------------------------------------------------------- readable views
@@ -144,6 +182,14 @@ def receipt_view(rc: dict | None, where: str = "") -> None:
 
 # ---------------------------------------------------------------- sidebar: mandate
 with st.sidebar:
+    who, out = st.columns([3, 1.4])
+    who.markdown(f"👤 **{ss.user['display_name']}**  \n<span class='lp-small'>{ss.user['user_id']}</span>",
+                 unsafe_allow_html=True)
+    if out.button("Log out"):
+        for k in ("user", "mandate", "result"):
+            ss[k] = None
+        st.rerun()
+    st.divider()
     st.header("🔏 Spending mandate")
     st.caption("The user's signed permission slip for the agent.")
     budget = st.number_input("Total budget (EUR)", 5.0, 1000.0, 50.0, 5.0)
@@ -154,7 +200,8 @@ with st.sidebar:
     blocked = st.multiselect("Blocked merchants", ["QuickPizza Deals", "GiftHub", "TechZone"], default=[])
     minutes = st.slider("Valid for (minutes)", 5, 480, 120, 5)
     if st.button("✍️ Sign mandate", type="primary", width="stretch"):
-        ss.mandate = create_mandate(config.MANDATE_SECRET, budget, per_item, cats, blocked, minutes)
+        ss.mandate = create_mandate(config.MANDATE_SECRET, budget, per_item, cats, blocked, minutes,
+                                    user_id=ss.user["user_id"])
         ss.result = None
     if ss.mandate:
         m = ss.mandate
@@ -391,7 +438,7 @@ with tab_audit:
         if rc and rc["payment_ref"] and "->" not in rc["payment_ref"] and rc["decision"] in ("APPROVE", "USER_APPROVED"):
             if st.button("💸 Raise dispute and refund via Stripe"):
                 try:
-                    ref = core.refund_entry(pick)
+                    ref = core.refund_entry(pick, user_id=ss.user["user_id"])
                     st.success(f"Refunded: `{ref['id']}` ({ref['status']}). The dispute is now part of the audit chain.")
                 except Exception as exc:
                     st.error(f"Refund failed: {exc}")

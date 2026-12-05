@@ -259,6 +259,41 @@ def test_gemini_non_transient_error_skips_retries(monkeypatch):
     assert calls == ["main", "backup"] and "backup" in llm.last_error
 
 
+def test_signup_and_login(tmp_path):
+    import sqlite3
+    import users
+    db = str(tmp_path / "u.db")
+    u = users.signup("Qaseem", "correct-horse", "Qaseem", db=db)
+    assert u == {"user_id": "user-qaseem", "username": "qaseem", "display_name": "Qaseem"}
+    assert users.login("qaseem", "correct-horse", db=db) == u
+    assert users.login("QASEEM ", "correct-horse", db=db) == u
+    assert users.login("qaseem", "wrong-password", db=db) is None
+    assert users.login("nobody", "correct-horse", db=db) is None
+    row = sqlite3.connect(db).execute("SELECT * FROM users").fetchone()
+    assert b"correct-horse" not in b"".join(x if isinstance(x, bytes) else str(x).encode() for x in row)
+
+
+def test_signup_rejects_bad_input(tmp_path):
+    import users
+    db = str(tmp_path / "u.db")
+    users.signup("akash", "12345678", db=db)
+    for name, pw, msg in [("akash", "abcdefgh", "taken"), ("a", "abcdefgh", "Username"),
+                          ("bad name!", "abcdefgh", "Username"), ("newuser", "short", "Password")]:
+        with pytest.raises(ValueError, match=msg):
+            users.signup(name, pw, db=db)
+
+
+def test_refund_is_logged_as_the_logged_in_user(tmp_path, monkeypatch):
+    import core
+    monkeypatch.setattr(config, "AUDIT_DB", str(tmp_path / "r.db"))
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "")
+    m = create_mandate(config.MANDATE_SECRET, 50, 20, ["food"], user_id="user-qaseem")
+    res = core.run("Order a margherita pizza under 20 euro", m)
+    core.refund_entry(res["entry"]["id"], user_id="user-qaseem")
+    assert audit.list_entries()[0]["actor"] == "human:user-qaseem"
+
+
 def test_rails_without_keys(monkeypatch):
     import payments
     monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")
