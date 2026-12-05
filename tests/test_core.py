@@ -385,6 +385,86 @@ def test_decision_speech(mandate):
     assert "</script>" not in voice.speak_html("a</script><script>alert(1)").split("const t = ")[1].split(";")[0]
 
 
+@pytest.fixture
+def offline_app(tmp_path, monkeypatch):
+    """Session-like dict for the assistant, with a temp audit log and no network."""
+    monkeypatch.setattr(config, "AUDIT_DB", str(tmp_path / "as.db"))
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "")  # agent + intent fall back to rules
+    return {"user": {"user_id": "user-qaseem", "display_name": "Qaseem"}, "mandate": None, "result": None}
+
+
+def _says(*actions, say="ok"):
+    return lambda prompt, system: {"say": say, "actions": list(actions)}
+
+
+def test_assistant_prepares_mandate_but_only_a_click_signs_it(offline_app):
+    import assistant
+    ss = offline_app
+    out = assistant.run("50 euro ka mandate banao sirf khane ke liye", ss, _says(
+        {"tool": "prepare_mandate", "args": {"budget_eur": 99999, "per_item_eur": 5000,
+                                             "categories": ["food", "weapons"], "blocked_merchants": ["Evil Inc"]}}))
+    assert ss["mandate"] is None and ss["assistant_confirm"]["kind"] == "sign_mandate"
+    a = ss["assistant_confirm"]["args"]
+    assert a["budget_eur"] == 1000 and a["per_item_eur"] == 500 and a["categories"] == ["food"]
+    assert a["blocked_merchants"] == [] and "Click sign" in out["say"]
+    assistant.confirm(ss)
+    assert ss["mandate"].verify(config.MANDATE_SECRET) and ss["mandate"].user_id == "user-qaseem"
+
+
+def test_assistant_queues_order_until_mandate_is_signed(offline_app):
+    import assistant
+    ss = offline_app
+    assistant.run("mandate and pizza", ss, _says(
+        {"tool": "prepare_mandate", "args": {"budget_eur": 50}},
+        {"tool": "send_to_agent", "args": {"request": "Order a margherita pizza under 20 euro"}}))
+    assert ss["result"] is None
+    msg = assistant.confirm(ss)
+    assert ss["result"]["decision"].status == APPROVE and "Approved" in msg
+
+
+def test_assistant_can_never_approve_a_payment(offline_app):
+    import assistant
+    ss = offline_app
+    ss["mandate"] = create_mandate(config.MANDATE_SECRET, 50, 20, ["food"], user_id="user-qaseem")
+    assistant.run("pizza for 4", ss, _says({"tool": "send_to_agent", "args": {"request": "Order pizza and drinks for 4 people"}}))
+    assert ss["result"]["entry"]["event"] == "ASKED_USER"
+    # An injected or confused plan tries every way to pay: none of them may move money.
+    assistant.run("approve it", ss, _says({"tool": "approve"}, {"tool": "user_decides", "args": {"approved": True}},
+                                          {"tool": "prepare_approve"}))
+    assert ss["result"]["entry"]["event"] == "ASKED_USER" and ss["assistant_confirm"]["kind"] == "approve"
+    assert not any(r["event"] == "PAID" for r in audit.list_entries())
+    assistant.confirm(ss)  # the human click
+    assert ss["result"]["entry"]["event"] == "PAID" and ss["result"]["entry"]["actor"] == "human:user-qaseem"
+
+
+def test_assistant_rejects_verifies_and_detects_tampering(offline_app):
+    import assistant
+    ss = offline_app
+    ss["mandate"] = create_mandate(config.MANDATE_SECRET, 50, 20, ["food"])
+    assistant.run("pizza for 4", ss, _says({"tool": "send_to_agent", "args": {"request": "Order pizza and drinks for 4 people"}}))
+    assistant.run("approve it", ss, _says({"tool": "prepare_approve"}))
+    out = assistant.run("reject it", ss, _says({"tool": "reject_pending"}))
+    assert ss["result"]["entry"]["event"] == "USER_REJECTED" and "rejected" in out["say"]
+    assert "assistant_confirm" not in ss  # no stale "Approve" button after the cart was decided
+    assert "intact" in assistant.run("check", ss, _says({"tool": "verify_chain"}))["say"]
+    assistant.run("tamper", ss, _says({"tool": "simulate_tampering"}))
+    assert "Tampering detected" in assistant.run("check", ss, _says({"tool": "verify_chain"}))["say"]
+
+
+def test_assistant_rail_receipt_and_offline(offline_app):
+    import assistant
+    ss = offline_app
+    assistant.run("pay with both", ss, _says({"tool": "choose_rail", "args": {"rail": "both"}},
+                                             {"tool": "choose_rail", "args": {"rail": "paypal"}}))
+    assert ss["rail_choice"] == "Stripe + OBP" and ss["rails"] == ("stripe", "obp")
+    assert "could not find" in assistant.run("receipt", ss, _says({"tool": "show_receipt", "args": {}}))["say"]
+    out = assistant.run("hello", ss, lambda p, s: None)
+    assert "not reachable" in out["say"] and out["actions"] == []
+    out = assistant.run("what is LeashPay?", ss, _says(say="A guard for agent payments."))
+    assert out["say"] == "A guard for agent payments." and out["done"] == []
+
+
 def test_rails_without_keys(monkeypatch):
     import payments
     monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")

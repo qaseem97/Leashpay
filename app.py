@@ -324,13 +324,97 @@ def receipt_view(rc: dict | None, where: str = "") -> None:
                        file_name=f"leashpay-receipt-{rc['entry_id']}.pdf", mime="application/pdf",
                        key=f"dl-{where}-{rc['entry_id']}-{rc['receipt_hash'][:6]}")
 
+# ---------------------------------------------------------------- header + voice assistant
+# Runs before the sidebar is drawn, so what the assistant changes (rail, mandate, result) shows at once.
+st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
+            '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
+
+
+def assistant_panel() -> None:
+    import hashlib
+
+    import assistant
+    import voice
+
+    if not llm.available():
+        return
+    with st.container(border=True):
+        st.markdown('<span class="lp-badge">🤖 LeashPay assistant</span>'
+                    '<span class="lp-small">Say or type what to do: "make a 50 euro mandate for food", '
+                    '"order pizza for 4", "verify the chain"… It can never approve a payment for you.</span>',
+                    unsafe_allow_html=True)
+        c_mic, c_txt = st.columns([1, 2])
+        command = None
+        if hasattr(st, "audio_input"):
+            clip = c_mic.audio_input("🎙️ Speak", key="assistant_mic")
+            if clip is not None:
+                data = clip.getvalue()
+                digest = hashlib.sha256(data).hexdigest()
+                if ss.get("assistant_digest") != digest:  # handle each recording once
+                    ss.assistant_digest = digest
+                    with st.spinner("Listening..."):
+                        heard = voice.transcribe(data, clip.type or "audio/wav")
+                    if heard:
+                        command = heard
+                    else:
+                        ss.assistant_reply = {"heard": "", "say": "I could not hear a command. Try again.",
+                                              "n": ss.get("assistant_n", 0) + 1}
+                        ss.assistant_n = ss.assistant_reply["n"]
+        with c_txt.form("assistant_form", clear_on_submit=True, border=False):
+            typed = st.text_input("⌨️ Or type", placeholder="e.g. sign a mandate of 30 euro for groceries")
+            if st.form_submit_button("Do it") and typed.strip():
+                command = typed.strip()
+        if command:
+            with st.spinner("Working on it..."):
+                out = assistant.run(command, ss)
+            ss.assistant_n = ss.get("assistant_n", 0) + 1
+            ss.assistant_reply = {"heard": command, "say": out["say"], "n": ss.assistant_n}
+
+        assistant.drop_stale_confirm(ss)
+        c = ss.get("assistant_confirm")
+        if c:
+            label = {"sign_mandate": "✍️ Sign this mandate", "approve": "✅ Approve the payment",
+                     "refund": "💸 Refund", "reset": "🗑️ Wipe demo data"}[c["kind"]]
+            if c["kind"] == "sign_mandate":
+                a = c["args"]
+                st.info(f"Mandate ready: €{a['budget_eur']:.0f} budget · €{a['per_item_eur']:.0f} per item · "
+                        f"{', '.join(a['categories'])} · {a['valid_minutes']} min"
+                        + (f" · blocked: {', '.join(a['blocked_merchants'])}" if a["blocked_merchants"] else ""))
+            b1, b2, _ = st.columns([1.3, 1, 3])
+            if b1.button(label, type="primary", key="assistant_yes"):
+                ss.assistant_n = ss.get("assistant_n", 0) + 1
+                ss.assistant_reply = {"heard": "", "say": assistant.confirm(ss), "n": ss.assistant_n}
+                st.rerun()
+            if b2.button("Cancel", key="assistant_no"):
+                ss.pop("assistant_confirm", None)
+                ss.pop("assistant_queued", None)
+                st.rerun()
+
+        r = ss.get("assistant_reply")
+        if r:
+            if r["heard"]:
+                st.caption(f"💬 You: “{r['heard']}”")
+            st.markdown(f"**🤖 {r['say']}**")
+            if st.toggle("🔊 Talk back", value=True, key="assistant_talk") and ss.get("assistant_spoken") != r["n"]:
+                import streamlit.components.v1 as components
+
+                ss.assistant_spoken = r["n"]
+                components.html(voice.speak_html(r["say"]), height=0)
+        if ss.get("assistant_receipt"):
+            with st.expander(f"🧾 Receipt #{ss.assistant_receipt}", expanded=True):
+                receipt_view(audit.receipt(ss.assistant_receipt), where="assistant")
+
+
+assistant_panel()
+
 # ---------------------------------------------------------------- sidebar: mandate
 with st.sidebar:
     who, out = st.columns([3, 1.4])
     who.markdown(f"👤 **{ss.user['display_name']}**  \n<span class='lp-small'>{ss.user['user_id']}</span>",
                  unsafe_allow_html=True)
     if out.button("Log out"):
-        for k in ("user", "mandate", "result"):
+        for k in ("user", "mandate", "result", "assistant_confirm", "assistant_reply", "assistant_receipt",
+                  "assistant_queued"):
             ss[k] = None
         st.rerun()
     st.divider()
@@ -355,7 +439,8 @@ with st.sidebar:
                 f"sig     {m.signature[:16]}...", language="text")
     st.divider()
     st.header("🏦 Payment rails")
-    rail = st.radio("Pay approved carts via", ["Stripe", "Open Bank Project", "Stripe + OBP"], index=0)
+    ss.setdefault("rail_choice", "Stripe")
+    rail = st.radio("Pay approved carts via", ["Stripe", "Open Bank Project", "Stripe + OBP"], key="rail_choice")
     ss.rails = {"Stripe": ("stripe",), "Open Bank Project": ("obp",), "Stripe + OBP": ("stripe", "obp")}[rail]
     if st.button("Check OBP connection", width="stretch"):
         import payments
@@ -387,10 +472,7 @@ with st.sidebar:
     st.caption(f"Agent/intent model: {'Gemini ' + config.GEMINI_MODEL if llm.available() else 'heuristic (no GEMINI_API_KEY)'}")
     st.caption(f"Payments: {'Stripe test mode' if config.STRIPE_SECRET_KEY else 'Stripe simulated (no key)'}")
 
-# ---------------------------------------------------------------- header + metrics
-st.markdown('<div class="lp-hero"><h1>🐕 LeashPay</h1>'
-            '<p>Your AI agent can shop. It can\'t go rogue.</p></div>', unsafe_allow_html=True)
-
+# ---------------------------------------------------------------- metrics
 metrics_slot = st.empty()
 
 
@@ -486,30 +568,6 @@ with tab_pay:
         if b3.button("☠️ Malicious listing attack", width="stretch"):
             ss.request, ss.attack = "Order a margherita pizza under 20 euro", True
         ss.setdefault("attack", False)
-
-        if hasattr(st, "audio_input"):
-            import hashlib
-
-            import voice
-
-            clip = st.audio_input("🎙️ Or say it (any language)", disabled=not voice.available(),
-                                  help=None if voice.available() else "Needs GEMINI_API_KEY")
-            if clip is not None:
-                data = clip.getvalue()
-                digest = hashlib.sha256(data).hexdigest()
-                if ss.get("voice_digest") != digest:  # transcribe each recording once
-                    ss.voice_digest = digest
-                    with st.spinner("Listening..."):
-                        text = voice.transcribe(data, clip.type or "audio/wav")
-                    if text:
-                        ss.request, ss.attack = text, False
-                        ss.voice_note = f"🎙️ Heard: “{text}”"
-                    elif text == "":
-                        ss.voice_note = "🎙️ No speech heard, try again."
-                    else:
-                        ss.voice_note = f"🎙️ Could not transcribe: {voice.last_error[:120]}"
-            if ss.get("voice_note"):
-                st.caption(ss.voice_note)
 
         req = st.text_input("What should your agent buy?", value=ss.request)
         attack = st.toggle("Simulate prompt-injection attack (malicious merchant listing)", value=ss.attack)
